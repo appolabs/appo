@@ -422,3 +422,13 @@ describe('--confirm with an explicit value', () => {
     expect(lastRequest().body.confirm).toBeUndefined();
   });
 });
+
+describe('apps remove: app id validation', () => {
+  test('a non-numeric id exits 2 with no request', async () => {
+    stubToken();
+    installMockFetch({ status: 200, body: { deleted: true } });
+    const result = await silentRun(['apps', 'remove', '5/x', '--confirm', ...API]);
+    expect(result).toBe(2);
+    expect(requests.length).toBe(0);
+  });
+});

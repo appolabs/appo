@@ -260,3 +260,15 @@ describe('appo customize', () => {
     expect(out).not.toContain('\u001b');
   });
 });
+
+describe('appo customize: app id validation', () => {
+  test('a non-numeric id exits 2, sends no request and echoes no control character', async () => {
+    stubToken();
+    installMockFetch({ status: 200, body: readBody });
+    const { result, err } = await capture(['customize', '5?confirm=1\u001b[31m', '--css', 'a{}', ...API]);
+    expect(result).toBe(2);
+    expect(err).toContain('Invalid app id');
+    expect(err).not.toContain('\u001b');
+    expect(requests.length).toBe(0);
+  });
+});

@@ -80,3 +80,14 @@ describe('appo testflight', () => {
     expect(err).toContain('Usage: appo testflight <id> --confirm');
   });
 });
+
+describe('appo testflight: app id validation', () => {
+  test('a non-numeric id exits 2 with no request', async () => {
+    stubToken();
+    installMockFetch({ status: 202, body: { data: { id: 3 } } });
+    const { result, err } = await capture(['testflight', 'abc', '--confirm', ...API]);
+    expect(result).toBe(2);
+    expect(err).toContain('Invalid app id');
+    expect(requests.length).toBe(0);
+  });
+});

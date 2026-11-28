@@ -337,6 +337,13 @@ function cleanText(value) {
   return String(value ?? '').replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, '');
 }
 
+/** True for an all-digit app id; otherwise prints the refusal so no request is built from it. */
+function requireAppId(id) {
+  if (/^[0-9]+$/.test(String(id))) { return true; }
+  console.error(`Invalid app id "${cleanText(id)}". Use the numeric id from appo apps list.`);
+  return false;
+}
+
 /** Print the findings of a site_not_ready refusal; every sentence comes from the server. */
 function printSiteRefusal(env) {
   const d = env.details ?? {};
@@ -1492,6 +1499,7 @@ export async function run(argv) {
             console.error('Usage: appo apps remove <id> [--confirm]');
             return 2;
           }
+          if (!requireAppId(id)) { return 2; }
           // The server holds the gate: no ?confirm=1 means a dry run (D-16).
           const res = await ops.removeApp(apiBase, id, { confirm: Boolean(flags.confirm) }, env);
           if (flags.json) {
@@ -1603,6 +1611,7 @@ export async function run(argv) {
           sub = String(resolved.id);
         }
         if (!sub) { console.error('Usage: appo suggest <id>'); return 2; }
+        if (!requireAppId(sub)) { return 2; }
         const res = await ops.getAdaptationBrief(apiBase, sub, env);
         if (flags.json) { console.log(JSON.stringify(res)); return 0; }
         printAdaptationBrief(sub, res);
@@ -1616,6 +1625,7 @@ export async function run(argv) {
           sub = String(resolved.id);
         }
         if (!sub) { console.error('Usage: appo customize <id> [--css <c>|--css-file <p|->] [--js <j>|--js-file <p|->] [--preset <name>] [--out <dir>] [--confirm]'); return 2; }
+        if (!requireAppId(sub)) { return 2; }
         return await runCustomize(apiBase, env, flags, sub);
       }
 
@@ -1626,6 +1636,7 @@ export async function run(argv) {
           sub = String(resolved.id);
         }
         if (!sub) { console.error('Usage: appo testflight <id> --confirm'); return 2; }
+        if (!requireAppId(sub)) { return 2; }
         const gated = await confirmGate(flags, { will: 'testflight_build', app_id: sub });
         if (gated !== null) return gated;
         const build = await ops.requestTestFlightBuild(apiBase, sub, env);

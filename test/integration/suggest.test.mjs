@@ -233,3 +233,16 @@ describe('appo suggest', () => {
     expect(result).toBe(1);
   });
 });
+
+describe('appo suggest: app id validation', () => {
+  test('a non-numeric id exits 2 with no request', async () => {
+    stubToken();
+    installMockFetch({ status: 200, body: brief() });
+    const original = console.error;
+    console.error = () => {};
+    let result;
+    try { result = await run(['suggest', '../7', ...API]); } finally { console.error = original; }
+    expect(result).toBe(2);
+    expect(requests.length).toBe(0);
+  });
+});
