@@ -272,3 +272,78 @@ describe('appo customize: app id validation', () => {
     expect(requests.length).toBe(0);
   });
 });
+
+describe('appo customize: server notes', () => {
+  test('read prints the preparation note', async () => {
+    stubToken();
+    installMockFetch({ status: 200, body: { ...readBody, preparation_note: 'Appo has not prepared this site yet.' } });
+    const { result, out } = await capture(['customize', '7', ...API]);
+    expect(result).toBe(0);
+    expect(out).toContain('Appo has not prepared this site yet.');
+  });
+
+  test('read without the key is unchanged', async () => {
+    stubToken();
+    installMockFetch({ status: 200, body: readBody });
+    const { out } = await capture(['customize', '7', ...API]);
+    expect(out).not.toContain('undefined');
+    expect(out).not.toContain('prepared');
+  });
+
+  test('dry run prints the preparation note', async () => {
+    stubToken();
+    installMockFetch({ status: 200, body: { ...dryBody, preparation_note: 'Preparation pending.' } });
+    const { result, out } = await capture(['customize', '7', '--css', 'a{}', ...API]);
+    expect(result).toBe(3);
+    expect(out).toContain('Server note.');
+    expect(out).toContain('Preparation pending.');
+  });
+
+  test('write prints Written and the preparation note', async () => {
+    stubToken();
+    installMockFetch({ status: 200, body: { ...appliedBody, preparation_note: 'Preparation pending.' } });
+    const { result, out } = await capture(['customize', '7', '--css', 'a{}', '--confirm', ...API]);
+    expect(result).toBe(0);
+    expect(out).toContain('Written:');
+    expect(out).toContain('Preparation pending.');
+  });
+
+  test('customized false prints Nothing changed and the note', async () => {
+    stubToken();
+    installMockFetch({ status: 200, body: { customized: false, app: 7, note: 'injected_css holds no block of yours, so nothing is removed.' } });
+    const { out } = await capture(['customize', '7', '--css', '', '--confirm', ...API]);
+    expect(out).toContain('Nothing changed.');
+    expect(out).toContain('injected_css holds no block of yours, so nothing is removed.');
+  });
+
+  test('customized false without a note prints only Nothing changed', async () => {
+    stubToken();
+    installMockFetch({ status: 200, body: { customized: false, app: 7 } });
+    const { out } = await capture(['customize', '7', '--css', '', '--confirm', ...API]);
+    expect(out.trim()).toBe('Nothing changed.');
+  });
+
+  test('control characters in notes are stripped', async () => {
+    stubToken();
+    installMockFetch({ status: 200, body: { ...appliedBody, preparation_note: 'x\u001b[31my' } });
+    const { out } = await capture(['customize', '7', '--css', 'a{}', '--confirm', ...API]);
+    expect(out).not.toContain('\u001b');
+  });
+
+  test('--json prints the raw body', async () => {
+    stubToken();
+    const body = { ...appliedBody, preparation_note: 'n' };
+    installMockFetch({ status: 200, body });
+    const { out } = await capture(['customize', '7', '--css', 'a{}', '--confirm', '--json', ...API]);
+    expect(JSON.parse(out)).toEqual(body);
+  });
+
+  test('a 429 rate_limited envelope prints the message and the retry delay', async () => {
+    stubToken();
+    installMockFetch({ status: 429, body: { error: 'rate_limited', code: 'rate_limited', message: 'Too many requests.', details: { retry_after: 17 } } });
+    const { result, err } = await capture(['customize', '7', '--css', 'a{}', '--confirm', ...API]);
+    expect(result).toBe(1);
+    expect(err).toContain('Too many requests.');
+    expect(err).toContain('Retry in 17 seconds.');
+  });
+});

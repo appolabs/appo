@@ -411,7 +411,7 @@ function renderError(err) {
     printSiteRefusal(env);
     return 1;
   }
-  if (env?.error === 'rate_limited' && env.code === 'site_check_limited') {
+  if (env?.error === 'rate_limited') {
     console.error(`\n  ${cleanText(env.message)}`);
     if (env.details?.retry_after != null) {
       console.error(`  Retry in ${Number(env.details.retry_after)} seconds.\n`);
@@ -526,6 +526,12 @@ function printCustomizeRead(res) {
     console.log(`${f.label}: ${Number(res[f.bytes] ?? 0)} of ${limit} bytes`);
   }
   printBlockBodies(res.previous_block);
+  printPreparationNote(res);
+}
+
+/** Print the server's preparation warning when present. */
+function printPreparationNote(res) {
+  if (typeof res.preparation_note === 'string' && res.preparation_note) { console.log(cleanText(res.preparation_note)); }
 }
 
 function printCustomizeDryRun(res) {
@@ -537,16 +543,19 @@ function printCustomizeDryRun(res) {
     console.log(`${f.label}: ${BLOCK_ACTION_TEXT[action] ?? cleanText(action)}; ${Number(res[f.bytes] ?? 0)} of ${limit} bytes`);
   }
   printBlockBodies(res.previous_block);
+  printPreparationNote(res);
   if (!res.note) { console.log('Add --confirm to write it.'); }
 }
 
 function printCustomizeApplied(res) {
   if (!res.customized) {
     console.log('Nothing changed.');
+    if (typeof res.note === 'string' && res.note) { console.log(cleanText(res.note)); }
     return;
   }
   const names = CUSTOMIZE_FIELDS.filter((f) => (res.fields ?? []).includes(f.key)).map((f) => f.label);
   console.log(`Written: ${names.length ? names.join(', ') : 'block'}.`);
+  printPreparationNote(res);
 }
 
 /** appo customize: read, dry run or write the owner's block of injected code. */
