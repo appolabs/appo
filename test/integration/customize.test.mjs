@@ -222,6 +222,15 @@ describe('appo customize', () => {
     expect(err).toContain('Error: The block is too large.');
   });
 
+  test('a changed_meanwhile refusal prints the server message, exit 1', async () => {
+    stubToken();
+    const message = 'The code of the app changed after this request read it. Nothing was changed. Send the request again.';
+    installMockFetch({ status: 422, body: { error: 'validation_error', code: 'changed_meanwhile', message, details: {} } });
+    const { result, err } = await capture(['customize', '7', '--css', 'a{}', '--confirm', ...API]);
+    expect(result).toBe(1);
+    expect(err).toContain(`Error: ${message}`);
+  });
+
   test('--json: dry run exits 3, read and confirmed exit 0, body printed', async () => {
     stubToken();
     installMockFetch({ status: 200, body: dryBody });
@@ -338,12 +347,20 @@ describe('appo customize: server notes', () => {
     expect(JSON.parse(out)).toEqual(body);
   });
 
-  test('a 429 rate_limited envelope prints the message and the retry delay', async () => {
+  test('a 429 rate_limited envelope prints only the retry delay', async () => {
     stubToken();
-    installMockFetch({ status: 429, body: { error: 'rate_limited', code: 'rate_limited', message: 'Too many requests.', details: { retry_after: 17 } } });
+    installMockFetch({ status: 429, body: { error: 'rate_limited', code: 'rate_limited', message: 'Too many requests. Retry after the time in Retry-After.', details: { retry_after: 17 } } });
+    const { result, err } = await capture(['customize', '7', '--css', 'a{}', '--confirm', ...API]);
+    expect(result).toBe(1);
+    expect(err.trim()).toBe('Retry in 17 seconds.');
+    expect(err).not.toContain('Retry-After');
+  });
+
+  test('a 429 rate_limited envelope without a delay prints the message', async () => {
+    stubToken();
+    installMockFetch({ status: 429, body: { error: 'rate_limited', code: 'rate_limited', message: 'Too many requests.', details: {} } });
     const { result, err } = await capture(['customize', '7', '--css', 'a{}', '--confirm', ...API]);
     expect(result).toBe(1);
     expect(err).toContain('Too many requests.');
-    expect(err).toContain('Retry in 17 seconds.');
   });
 });

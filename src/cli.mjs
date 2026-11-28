@@ -412,9 +412,14 @@ function renderError(err) {
     return 1;
   }
   if (env?.error === 'rate_limited') {
-    console.error(`\n  ${cleanText(env.message)}`);
-    if (env.details?.retry_after != null) {
-      console.error(`  Retry in ${Number(env.details.retry_after)} seconds.\n`);
+    const retryAfter = env.details?.retry_after;
+    // The generic rate_limited message names the Retry-After header, which a terminal
+    // user never sees; the delay alone replaces it. A route's own code keeps its message.
+    if (env.code !== 'rate_limited' || retryAfter == null) {
+      console.error(`\n  ${cleanText(env.message)}`);
+    }
+    if (retryAfter != null) {
+      console.error(`  Retry in ${Number(retryAfter)} seconds.\n`);
     }
     return 1;
   }
