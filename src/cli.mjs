@@ -231,6 +231,12 @@ const NEXT_STEP_SENTENCES = {
   fix_site: 'Next: fix the findings on the website, then run appo apps check',
 };
 
+/** The answers of the offer of help as CLI flags: "appo start 7 --appo-help yes, or --appo-help no". */
+function offerAnswers(app, decision) {
+  const flags = (decision.options ?? []).map((option) => (option.cli?.flags ?? ['--appo-help', option.value]).join(' '));
+  return `appo start ${app.id} ${flags.length === 0 ? '--appo-help yes or no' : flags.join(', or ')}`;
+}
+
 function printApp(app) {
   if (!app) return;
   const say = (text) => console.log(`  ${text}`);
@@ -240,7 +246,8 @@ function printApp(app) {
   if (state) say(state);
   const next = NEXT_STEP_SENTENCES[app.primary_action];
   if (next) say(`${next}.`);
-  if (app.decision?.question) say(`Next question: ${cleanText(app.decision.question)}`);
+  const offer = app.decision?.key === 'appo_help' ? app.decision : null;
+  if (app.decision?.question && !offer) say(`Next question: ${cleanText(app.decision.question)}`);
   if (app.demo_account?.provided) {
     say(`Demo account for the store review: provided (${cleanText(app.demo_account.url)}).`);
   } else if (app.demo_account?.needed) {
@@ -250,6 +257,7 @@ function printApp(app) {
     const who = app.preparation.mode === 'appo_managed' ? 'Appo adapts the website' : 'You adapt the website';
     say(`${who} (${cleanText(app.preparation.status)}).`);
   }
+  if (offer?.question) say(`${cleanText(offer.question)}. Answer with ${offerAnswers(app, offer)}.`);
   printInstall(app.install, { withQr: false });
   if (app.stores) say(`Stores: Apple ${cleanText(app.stores.apple)}, Google ${cleanText(app.stores.google)}.`);
 }
