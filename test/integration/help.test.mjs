@@ -148,3 +148,24 @@ test('--help carries no preview or try wording', async () => {
   const out = lines.join('\n');
   expect(out).not.toMatch(/preview|\btry it\b|\btry\b/i);
 });
+
+test('status prints the offer of help after the preparation, with the flags that answer it', async () => {
+  stubToken();
+  installMockFetch({ status: 200, body: { data: {
+    id: 7, name: 'Shop', base_url: 'https://shop.example', primary_action: 'publish',
+    preparation: { mode: 'self_managed', status: 'completed' },
+    decision: { key: 'appo_help', question: 'Do you want Appo to adapt the site? Usually 24-48 hours, and you keep using the app', options: [
+      { value: 'yes', cli: { flags: ['--appo-help', 'yes'] } },
+      { value: 'no', cli: { flags: ['--appo-help', 'no'] } },
+    ] },
+    install: { state: 'ready', message: 'Ready' },
+  } } });
+  const { lines } = await captureLog(() => run(['status', '7', '--api', 'http://test.local']));
+  const preparation = lines.findIndex((line) => line.includes('You adapt the website (completed).'));
+  const offer = lines.findIndex((line) => line.includes('Do you want Appo to adapt the site?'));
+  expect(preparation).toBeGreaterThanOrEqual(0);
+  expect(offer).toBeGreaterThan(preparation);
+  expect(lines[offer]).not.toContain('Next question');
+  expect(lines[offer]).toContain('appo start 7 --appo-help yes');
+  expect(lines[offer]).toContain('--appo-help no');
+});
