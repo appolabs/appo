@@ -492,3 +492,7 @@ Token resolution matches the CLI: `APPO_TOKEN` first, then the active profile's
 stored token from `appo login`. The exported modules (`./ops`, `./api`,
 `./config`) never print or exit — errors throw with the v1 envelope attached
 (`err.status`, `err.envelope`). Type stubs ship as `.d.mts` next to each module.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
