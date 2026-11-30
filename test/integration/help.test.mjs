@@ -24,7 +24,6 @@ const LIFECYCLE_VERBS = [
   'push',
   'rejection',
   'fix-recipe',
-  'download',
   'devices list',
   'mcp',
   'login',
@@ -72,6 +71,7 @@ test('--help leads with the lifecycle and hides the old verbs', async () => {
   expect(out.indexOf('Start here:')).toBeGreaterThan(-1);
   expect(out.indexOf('Start here:')).toBeLessThan(out.indexOf('Auth:'));
   expect(out).not.toContain('apps create');
+  expect(out).not.toMatch(/\bappo download\b/);
   expect(out).not.toContain('publish <id>');
   expect(out).not.toContain('appo run');
   expect(out.match(/apps update/g)).toHaveLength(1);

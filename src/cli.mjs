@@ -52,12 +52,11 @@ Apps:
 
 Test builds & devices:
   appo testflight <id> --confirm     Send a new build of the app to TestFlight
-  appo download <id> [--build <n>] [--output <path>]   Download the installable artifact once ready
   appo devices list               List your registered iOS test devices
   appo devices register           Show the iOS device registration link + QR (one-time per device)
 
 AI editor:
-  appo mcp [--agent-instructions]  Connect your AI agent to Appo (Claude Code, Codex, Cursor): registers the Appo MCP connector; asks before adding a section to CLAUDE.md / AGENTS.md (without a terminal, only with --agent-instructions)
+  appo mcp [--agent-instructions]  Connect your AI agent to Appo: registers the connector on Claude Code and Codex, prints the setup for Cursor, Windsurf and VS Code; asks before adding a section to CLAUDE.md / AGENTS.md (without a terminal, only with --agent-instructions)
 
 Auth:
   appo login [--api <url>]        Authenticate via the browser (device flow)
@@ -79,9 +78,8 @@ Options:
   --json         Print the raw v1 response body (machine-readable)
   --confirm      Perform the write for a destructive verb (push, customize, apps remove, testflight)
   --yes          Confirm the publish step of \`ship\` (alias of --confirm)
-  --stores <l>   Override target stores for \`ship\` (default: the app's stores)
-  --build <n>    Target a specific build id (\`status\`/\`download\`; default: latest)
-  --output <p>   Write the downloaded artifact to this path (default: derived filename)
+  --stores <l>   Override target stores for \`ship\` (default: both stores)
+  --build <n>    Target a specific build id (\`status\`; default: latest)
   -h, --help     Show this help
   -v, --version  Print the CLI + Node version
 
