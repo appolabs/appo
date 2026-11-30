@@ -192,5 +192,5 @@ test('status --json of a declined app carries the decline block unchanged', asyn
   const decline = { reason: 'login_wall', finding: 'f', fix: 'x', note: null };
   installMockFetch({ status: 200, body: { data: { id: 7, decline, install: { state: 'failed', message_code: 'declined' } } } });
   const { lines } = await captureLog(() => run(['status', '7', '--json', '--api', 'http://test.local']));
-  expect(JSON.parse(lines.join('\n')).decline).toEqual(decline);
+  expect(JSON.parse(lines.join('\n')).data.decline).toEqual(decline);
 });

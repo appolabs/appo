@@ -251,7 +251,11 @@ function printApp(app) {
   } else if (app.demo_account?.needed) {
     say(`Demo account for the store review: needed, not provided yet (${cleanText(app.demo_account.url)}).`);
   }
-  if (app.preparation) {
+  if (app.decline) {
+    say(`${cleanText(app.decline.finding)}`);
+    say(`What would change the answer: ${cleanText(app.decline.fix)}`);
+    if (app.decline.note) say(cleanText(app.decline.note));
+  } else if (app.preparation) {
     const who = app.preparation.mode === 'appo_managed' ? 'Appo adapts the website' : 'You adapt the website';
     say(`${who} (${cleanText(app.preparation.status)}).`);
   }
