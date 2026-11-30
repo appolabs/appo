@@ -1,18 +1,18 @@
 # @appolabs/appo
 
-> The Appo CLI: turn a website into native iOS and Android apps and publish them on the App Store and Google Play, from the terminal or an agent.
+> The Appo CLI: turn a website into iOS and Android apps and publish them on the App Store and Google Play, from the terminal or an agent.
 
 A thin, dependency-free Node client over the Appo public API (`/api/v1`) and the
 RFC 8628 device-authorization grant. One command takes a website to an app on a
-phone: `appo start <url>` (or `appo new <url>`); `appo ship` puts the app on the
+phone: `appo new <url>` (or `appo start <url>`); `appo ship` puts the app on the
 stores. An AI agent can run the CLI or use the remote MCP connector,
 `https://apps.goappo.io/mcp`, which `appo mcp` registers.
 
 ## Guided flow (agents)
 
-`appo start <url>` is the one command: it creates the app when the address is new,
-then asks what the server still needs and ends with the link to open the app on a
-phone. `appo install <url>` is the same session stopped at the link; `appo new <url>`
+`appo new <url>` creates the app and starts the guided session; `appo start <url|id>`
+resumes it, creating the app when the address is new. The session asks what the
+server still needs and ends with the link to open the app on a phone. `appo install <url>` is the same session stopped at the link; `appo new <url>`
 always creates. Answer flags: `--fix self|appo`, `--phone iphone|android`,
 `--iphone direct|testflight`, `--appo-help yes|no`, plus `--owner-authorized
 --accept-tos` at creation.
@@ -28,38 +28,36 @@ the flags itself; then it re-runs with the flags the envelope names. See
 ## Quick Start
 
 - [Install](README.md#install)
-- [appo init](README.md#appo-init)
 - [appo new](README.md#appo-new)
-- [appo ship](README.md#ship)
+- [appo ship](README.md#appo-ship)
 
 ## Commands
 
 - [appo new](README.md#appo-new)
 - [appo start](README.md#appo-start)
 - [appo install](README.md#appo-install)
-- [appo ship](README.md#ship)
+- [appo ship](README.md#appo-ship)
 - [appo init](README.md#appo-init)
 - [appo login / logout / whoami](README.md#auth)
 - [appo env list / env use](README.md#environments)
-- [appo apps list / apps show / apps check / apps update](README.md#apps)
-- [appo status](README.md#status): app overview; the install line is the readiness answer
+- [appo apps list / apps show / apps check / apps update](README.md#appo-apps)
+- [appo status](README.md#appo-status): app overview; the install line is the readiness answer
 - [appo run, apps create, publish](README.md#kept-for-scripts): older forms kept for scripts
-- [appo rejection](README.md#rejection)
-- [appo fix-recipe](README.md#fix-recipe)
-- [appo publish](README.md#publish): the publish step `ship` wraps
-- [appo push](README.md#push)
-- [appo suggest](README.md#suggest): what Appo found on the site and how the web view behaves
-- [appo customize](README.md#customize): read or write your block of injected CSS and JavaScript (dry run without --confirm)
-- [appo apps remove](README.md#apps-remove): remove an app that was never published (dry run without --confirm)
-- [appo testflight](README.md#testflight): send a new build to TestFlight (needs --confirm)
-- [appo download](README.md#download)
-- [appo devices list / devices register](README.md#devices)
-- [appo mcp](README.md#mcp)
-- [appo upgrade / --version](README.md#upgrade)
+- [appo rejection](README.md#appo-rejection)
+- [appo fix-recipe](README.md#appo-fix-recipe)
+- [appo publish](README.md#kept-for-scripts): the publish step `ship` wraps
+- [appo push](README.md#appo-push)
+- [appo suggest](README.md#appo-suggest): what Appo found on the site and how the web view behaves
+- [appo customize](README.md#appo-customize): read or write your block of injected CSS and JavaScript (dry run without --confirm)
+- [appo apps remove](README.md#appo-apps-remove): remove an app that was never published (dry run without --confirm)
+- [appo testflight](README.md#appo-testflight): send a new build to TestFlight (needs --confirm)
+- [appo devices list / devices register](README.md#appo-devices)
+- [appo mcp](README.md#appo-mcp)
+- [appo upgrade](README.md#appo-upgrade)
+- [appo --version](README.md#install): prints the CLI and Node version
 
 ## Reference
 
-- [Environment variables](README.md#environment-variables)
 - [Exit codes](README.md#exit-codes)
-- [Non-interactive / CI auth](README.md#ci-auth)
+- [CI and agents](README.md#ci-and-agents)
 - [Releasing](README.md#releasing)

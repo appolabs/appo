@@ -13,7 +13,7 @@ const COMMANDS = [
   'apps create', 'apps list', 'apps show', 'apps check', 'apps update',
   'status', 'rejection', 'fix-recipe', 'publish', 'push',
   'upgrade', 'version', 'run',
-  'download', 'devices list', 'devices register',
+  'devices list', 'devices register',
   'appo mcp',
   'appo customize', 'appo suggest', 'appo apps remove', 'appo testflight',
 ];
@@ -70,7 +70,7 @@ test('--prepare appears only in the apps update documentation', () => {
       expect(line).toMatch(/apps update|`--prepare on\|off`/);
     }
   }
-  const newSection = README.slice(README.indexOf('## appo new'), README.indexOf('## Ship'));
+  const newSection = README.slice(README.indexOf('## appo new'), README.indexOf('## appo ship'));
   expect(newSection).not.toContain('--prepare');
   expect(LLMS).not.toContain('--prepare');
   expect(README).toContain('## Kept for scripts');

@@ -4,7 +4,7 @@ Guidance for contributors and coding agents working in this repository.
 
 ## What this is
 
-`@appolabs/appo` is the Appo CLI: it turns a website into native iOS and Android apps and publishes them on the App Store and Google Play, from a terminal or an AI agent.
+`@appolabs/appo` is the Appo CLI: it turns a website into iOS and Android apps and publishes them on the App Store and Google Play, from a terminal or an AI agent.
 
 ## Requirements
 
