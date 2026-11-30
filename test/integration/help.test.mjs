@@ -169,3 +169,28 @@ test('status prints the offer of help after the preparation, with the flags that
   expect(lines[offer]).toContain('appo start 7 --appo-help yes');
   expect(lines[offer]).toContain('--appo-help no');
 });
+
+test('status of a declined app prints the finding, the fix and the note, and no in_progress adaptation line', async () => {
+  stubToken();
+  const decline = { reason: 'login_wall', finding: 'Every page asks for a login.', fix: 'Open a public page with the main content.', note: 'We answered on 30 November.' };
+  installMockFetch({ status: 200, body: { data: {
+    id: 7, name: 'Shop', base_url: 'https://shop.example', primary_action: 'fix_site',
+    preparation: { mode: 'appo_managed', status: 'in_progress' },
+    decline,
+    install: { state: 'failed', message_code: 'declined', message: 'Appo cannot adapt this website as it is.' },
+  } } });
+  const { lines } = await captureLog(() => run(['status', '7', '--api', 'http://test.local']));
+  const out = lines.join('\n');
+  expect(out).toContain('Every page asks for a login.');
+  expect(out).toContain('What would change the answer: Open a public page with the main content.');
+  expect(out).toContain('We answered on 30 November.');
+  expect(out).not.toContain('in_progress');
+});
+
+test('status --json of a declined app carries the decline block unchanged', async () => {
+  stubToken();
+  const decline = { reason: 'login_wall', finding: 'f', fix: 'x', note: null };
+  installMockFetch({ status: 200, body: { data: { id: 7, decline, install: { state: 'failed', message_code: 'declined' } } } });
+  const { lines } = await captureLog(() => run(['status', '7', '--json', '--api', 'http://test.local']));
+  expect(JSON.parse(lines.join('\n')).decline).toEqual(decline);
+});
