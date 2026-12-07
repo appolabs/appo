@@ -80,7 +80,8 @@ Options:
   --json         Print the raw v1 response body (machine-readable)
   --confirm      Perform the write for a destructive verb (push, customize, apps remove, testflight)
   --yes          Confirm the publish step of \`ship\` (alias of --confirm)
-  --stores <l>   Override target stores for \`ship\` (default: both stores)
+  --stores <l>   Target stores for \`ship\`, comma-separated: apple, google (or apple_appstore,
+                 google_playstore); default: both stores
   --build <n>    Target a specific build id (\`status\`; default: latest)
   -h, --help     Show this help
   -v, --version  Print the CLI + Node version
@@ -1129,11 +1130,27 @@ async function runWithoutArguments(apiBase, env, flags) {
   return 0;
 }
 
-/** Default to both canonical store tokens; map friendly aliases apple/google. */
+/** Accepted --stores tokens and the API store each one names. */
+const STORE_TOKENS = {
+  apple: 'apple_appstore',
+  google: 'google_playstore',
+  apple_appstore: 'apple_appstore',
+  google_playstore: 'google_playstore',
+};
+
+/** Parse --stores once at the boundary. Absent or empty: both stores. Every
+ *  token must be one of STORE_TOKENS; the first unknown one is returned as
+ *  `invalid` so the caller reports a usage error before any request. */
 function parseStores(raw) {
-  if (!raw || raw === true) return ['apple_appstore', 'google_playstore'];
-  return String(raw).split(',').map((s) => s.trim()).filter(Boolean)
-    .map((s) => s === 'apple' ? 'apple_appstore' : s === 'google' ? 'google_playstore' : s);
+  if (!raw || raw === true) return { stores: ['apple_appstore', 'google_playstore'] };
+  const tokens = String(raw).split(',').map((s) => s.trim()).filter(Boolean);
+  const invalid = tokens.find((token) => !Object.hasOwn(STORE_TOKENS, token));
+  if (invalid !== undefined) return { invalid };
+  return { stores: tokens.map((token) => STORE_TOKENS[token]) };
+}
+
+function printUnknownStore(token) {
+  console.error(`Unknown store in --stores: "${cleanText(token)}". Accepted values: ${Object.keys(STORE_TOKENS).join(', ')} (comma-separated).`);
 }
 
 /** One ledger drives both the human stream and the --json summary (D-11/D-12).
@@ -1628,6 +1645,8 @@ export async function run(argv) {
       }
 
       case 'publish': {
+        const storeChoice = parseStores(flags.stores);
+        if (storeChoice.invalid !== undefined) { printUnknownStore(storeChoice.invalid); return 2; }
         if (!sub && isInteractive(flags)) {
           const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo publish <app>', selectLabel: 'Select an app to publish:' });
           if (resolved.exit !== undefined) { return resolved.exit; }
@@ -1640,7 +1659,7 @@ export async function run(argv) {
         // to name stores and gave none. '' is falsy (parseStores would default it), so
         // reject it here; `--stores ,,` is caught by the length check below (IN-01).
         if (flags.stores === '') { console.error('Usage: appo publish <app> [--stores <list>] [--confirm]'); return 2; }
-        const stores = parseStores(flags.stores);
+        const { stores } = storeChoice;
         if (stores.length === 0) { console.error('Usage: appo publish <app> [--stores <list>] [--confirm]'); return 2; }
         const gated = await confirmGate(flags, { will: 'publish', app_id: previewId(sub), target_stores: stores });
         if (gated !== null) return gated;                       // exit 3, NO write (D-04/D-05/D-07)
@@ -1819,6 +1838,8 @@ export async function run(argv) {
         // Creation lives in `appo new`. No first-vs-Nth distinction is surfaced
         // — the user expresses the outcome, the platform decides build/publish
         // mechanics.
+        const storeChoice = parseStores(flags.stores);
+        if (storeChoice.invalid !== undefined) { printUnknownStore(storeChoice.invalid); return 2; }
         let appId = sub && !sub.startsWith('--') ? sub : null;
         if (!appId && flags.url === undefined && isInteractive(flags)) {
           const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo ship <app>', selectLabel: 'Select an app to ship:' });
@@ -1839,7 +1860,7 @@ export async function run(argv) {
         // flags.confirm and emits its own competing --json object, breaking the
         // single-ledger contract). printPreview is reused verbatim below.
         const wantYes = flags.yes === true || flags.confirm === true;
-        const stores = parseStores(flags.stores);
+        const { stores } = storeChoice;
         const { log, record, finish } = shipReport(json);
 
         // In --json mode a thrown prerequisite_failed/conflict is caught locally so

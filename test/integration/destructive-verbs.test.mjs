@@ -118,6 +118,65 @@ test('publish --stores with only commas returns 2 (IN-01)', async () => {
   expect(requests.length).toBe(0);
 });
 
+// --stores is validated at the boundary: an unknown token is a usage error
+// (exit 2) that names the token and the accepted values, before any request.
+async function captureStderr(fn) {
+  const original = console.error;
+  const lines = [];
+  console.error = (...args) => lines.push(args.join(' '));
+  try {
+    const result = await fn();
+    return { result, err: lines.join('\n') };
+  } finally {
+    console.error = original;
+  }
+}
+
+describe.each([
+  ['ship', '--yes'],
+  ['publish', '--confirm'],
+])('%s --stores validation', (verb, confirmFlag) => {
+  test('an unknown token returns 2, names it and the accepted values, issues no request', async () => {
+    stubToken();
+    installMockFetch({ status: 200, body: { data: {} } });
+    const { result, err } = await captureStderr(() => run([verb, '7', '--stores', 'ios', confirmFlag, ...API]));
+    expect(result).toBe(2);
+    expect(requests.length).toBe(0);
+    expect(err).toContain('"ios"');
+    expect(err).toContain('apple, google, apple_appstore, google_playstore');
+  });
+
+  test('a valid token mixed with an unknown one returns 2 and issues no request', async () => {
+    stubToken();
+    installMockFetch({ status: 200, body: { data: {} } });
+    const { result, err } = await captureStderr(() => run([verb, '7', '--stores', 'apple,android', confirmFlag, ...API]));
+    expect(result).toBe(2);
+    expect(requests.length).toBe(0);
+    expect(err).toContain('"android"');
+  });
+
+  test('an unknown token returns 2 under --json too, with no request', async () => {
+    stubToken();
+    installMockFetch({ status: 200, body: { data: {} } });
+    const { result } = await captureStderr(() => run([verb, '7', '--stores', 'ios', confirmFlag, '--json', ...API]));
+    expect(result).toBe(2);
+    expect(requests.length).toBe(0);
+  });
+
+  test.each([
+    ['apple', ['apple_appstore']],
+    ['google', ['google_playstore']],
+    ['apple_appstore,google_playstore', ['apple_appstore', 'google_playstore']],
+    ['google, apple', ['google_playstore', 'apple_appstore']],
+  ])('valid --stores %s POSTs %j', async (raw, expected) => {
+    stubToken();
+    installMockFetch({ status: 200, body: { data: {} } });
+    await captureStderr(() => captureLog(() => run([verb, '7', '--stores', raw, confirmFlag, ...API])));
+    expect(requests.length).toBe(1);
+    expect(lastRequest().body).toEqual({ app_stores: expected });
+  });
+});
+
 test('publish without --stores defaults to both stores and gates (exit 3, no write)', async () => {
   stubToken();
   installMockFetch({ status: 204 });

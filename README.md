@@ -156,10 +156,12 @@ do not configure a build. The same command republishes an app and resubmits it
 after a rejection.
 
 Without `--yes` (alias `--confirm`), `ship` prints what it would publish and
-exits `3`. `--stores <list>` narrows the target stores: `apple` and `google`, or
-the tokens `apple_appstore` and `google_playstore`, comma-separated. Without
-it, both stores. `--json` prints one `{steps, final_state}` object instead
-of the live output, with `final_state` one of `shipped`, `gated`, `blocked`.
+exits `3`. `--stores <list>` narrows the target stores, comma-separated. The
+accepted values are `apple` and `google`, or the equivalent tokens
+`apple_appstore` and `google_playstore`; any other value is a usage error
+(exit `2`) and nothing is sent. Without it, both stores. `--json` prints one
+`{steps, final_state}` object instead of the live output, with `final_state`
+one of `shipped`, `gated`, `blocked`.
 
 Publishing needs a plan for the app. When something is missing, `ship` reports
 the app as blocked and names the next step. Store review then takes 1-7 days at
