@@ -362,7 +362,7 @@ test('run with no id and several apps (non-TTY) exits 2 listing them', async () 
   }
   expect(result).toBe(2);
   const out = errors.join('\n');
-  expect(out).toContain('appo start <id>');
+  expect(out).toContain('appo start <app>');
   expect(out).not.toContain('appo preview');
   expect(out).toContain('Shop');
   expect(out).toContain('Blog');

@@ -66,7 +66,7 @@ test('ship --url --name -> exit 2 with appo new pointer, no HTTP', async () => {
   const { result, lines } = await captureAll(() =>
     run(['ship', '--url', 'https://x', '--name', 'X', '--yes', ...API]));
   expect(result).toBe(2);
-  expect(lines.join('\n')).toMatch(/Usage: appo ship <id>/);
+  expect(lines.join('\n')).toMatch(/Usage: appo ship <app>/);
   expect(lines.join('\n')).toMatch(/appo new --url <u>/);
   expect(requests.length).toBe(0);
 });

@@ -337,5 +337,5 @@ test('apps check without an id in a non-interactive run exits 2', async () => {
   stubToken();
   const { result, lines } = await captureAll(() => run(['apps', 'check', ...API]));
   expect(result).toBe(2);
-  expect(lines.join('\n')).toContain('Usage: appo apps check <id>');
+  expect(lines.join('\n')).toContain('Usage: appo apps check <app>');
 });

@@ -24,10 +24,10 @@ const USAGE = `appo — create and manage Appo apps from the terminal
 
 Start here:
   appo new <url> [--name <n>]     Create your app from a website address and walk it to your phone
-  appo start [url|id]             Resume the guided session: asks what is still needed, ends with the app on your phone
-  appo install [url|id]           Show the link to open the app on a phone and stop
-  appo ship <id> [--stores <list>] [--yes]   Ship it to the stores (republish / resubmit after a rejection too)
-  appo status <id>                Where the app stands and what comes next
+  appo start [url|app]            Resume the guided session: asks what is still needed, ends with the app on your phone
+  appo install [url|app]          Show the link to open the app on a phone and stop
+  appo ship <app> [--stores <list>] [--yes]   Ship it to the stores (republish / resubmit after a rejection too)
+  appo status <app>               Where the app stands and what comes next
 
   Answer the questions up front, for scripts and agents:
     --fix self|appo               Who adapts the website
@@ -36,22 +36,24 @@ Start here:
     --appo-help yes|no            Whether Appo's team helps with the next step
     --owner-authorized --accept-tos   Confirm you own the site and accept the Terms
 
+  <app> is the app's slug or id, as shown by appo apps list.
+
 Other lifecycle verbs:
-  appo push <id> --title <t> --body <b> [--target-url <u>] [--image-path <p>] [--scheduled-at <when>] --confirm   Send a push notification
-  appo suggest <id>               What Appo found on the site and how the app's web view behaves
-  appo customize <id> [--css <c>|--css-file <p|->] [--js <j>|--js-file <p|->] [--preset <name>] [--out <dir>] [--confirm]   Read or write your block of the app's injected CSS and JavaScript (dry run without --confirm)
-  appo rejection <id>             Show the active App Store rejection
-  appo fix-recipe <id>            Show the fix recipe for a rejection
+  appo push <app> --title <t> --body <b> [--target-url <u>] [--image-path <p>] [--scheduled-at <when>] --confirm   Send a push notification
+  appo suggest <app>              What Appo found on the site and how the app's web view behaves
+  appo customize <app> [--css <c>|--css-file <p|->] [--js <j>|--js-file <p|->] [--preset <name>] [--out <dir>] [--confirm]   Read or write your block of the app's injected CSS and JavaScript (dry run without --confirm)
+  appo rejection <app>            Show the active App Store rejection
+  appo fix-recipe <app>           Show the fix recipe for a rejection
 
 Apps:
   appo apps list                  List your apps
-  appo apps show <id>             Show one app
-  appo apps update <id> [--name <n>] [--url <u>] [--icon <https-url>] [--permission <name>=<on|off>] [--prepare on|off [--owner-authorized --accept-tos]]   Update name, URL, icon, permissions; hand preparation to Appo or take it back
-  appo apps check <id>            Check the site of an app again
-  appo apps remove <id> [--confirm]   Remove an app that was never published (dry run without --confirm)
+  appo apps show <app>            Show one app
+  appo apps update <app> [--name <n>] [--url <u>] [--icon <https-url>] [--permission <name>=<on|off>] [--prepare on|off [--owner-authorized --accept-tos]]   Update name, URL, icon, permissions; hand preparation to Appo or take it back
+  appo apps check <app>           Check the site of an app again
+  appo apps remove <app> [--confirm]   Remove an app that was never published (dry run without --confirm)
 
 Test builds & devices:
-  appo testflight <id> --confirm     Send a new build of the app to TestFlight
+  appo testflight <app> --confirm     Send a new build of the app to TestFlight
   appo devices list               List your registered iOS test devices
   appo devices register           Show the iOS device registration link + QR (one-time per device)
 
@@ -105,8 +107,8 @@ const SHORT_USAGE = `appo — turn your website into an app
 
   appo new <url>        Create an app from a website address
   appo start <url>      Walk an app from your address to your phone
-  appo status <id>      Where an app stands
-  appo ship <id>        Ship it to the stores
+  appo status <app>     Where an app stands
+  appo ship <app>       Ship it to the stores
   appo login            Authenticate in the browser
 
   appo --help for every command`;
@@ -232,14 +234,14 @@ const NEXT_STEP_SENTENCES = {
 /** The answers of the offer of help as CLI flags: "appo start 7 --appo-help yes, or --appo-help no". */
 function offerAnswers(app, decision) {
   const flags = (decision.options ?? []).map((option) => (option.cli?.flags ?? ['--appo-help', option.value]).join(' '));
-  return `appo start ${app.id} ${flags.length === 0 ? '--appo-help yes or no' : flags.join(', or ')}`;
+  return `appo start ${appRef(app)} ${flags.length === 0 ? '--appo-help yes or no' : flags.join(', or ')}`;
 }
 
 function printApp(app) {
   if (!app) return;
   const say = (text) => console.log(`  ${text}`);
   const address = app.base_url ? ` (${cleanText(app.base_url)})` : '';
-  say(`${cleanText(app.name ?? `App ${app.id}`)}${address}, id ${app.id}.`);
+  say(`${cleanText(app.name ?? `App ${app.id}`)}${address}, ${appLabel(app)}.`);
   const state = PUBLICATION_SENTENCES[app.publication_state];
   if (state) say(state);
   const next = NEXT_STEP_SENTENCES[app.primary_action];
@@ -347,10 +349,29 @@ function cleanText(value) {
   return String(value ?? '').replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, '');
 }
 
-/** True for an all-digit app id; otherwise prints the refusal so no request is built from it. */
-function requireAppId(id) {
-  if (/^[0-9]+$/.test(String(id))) { return true; }
-  console.error(`Invalid app id "${cleanText(id)}". Use the numeric id from appo apps list.`);
+/** Kind of an app argument: all digits name an id, a lowercase hyphenated word
+ *  (no dot, no scheme) a slug, anything else a website address. */
+export function appReference(arg) {
+  const value = String(arg ?? '');
+  if (/^[0-9]+$/.test(value)) { return 'id'; }
+  if (/^[a-z0-9]+(-[a-z0-9]+)*$/.test(value)) { return 'slug'; }
+  return 'address';
+}
+
+/** The reference that names an app in commands and paths: its slug, or its id when it has none. */
+function appRef(app) {
+  return app.scheme ? String(app.scheme) : String(app.id);
+}
+
+/** How a sentence names an app: its slug, or "id N" when it has none. */
+function appLabel(app) {
+  return app.scheme ? cleanText(app.scheme) : `id ${app.id}`;
+}
+
+/** True for a slug or an id; otherwise prints the refusal so no request is built from it. */
+function requireAppReference(ref) {
+  if (appReference(ref) !== 'address') { return true; }
+  console.error(`Invalid app "${cleanText(ref)}". Use the slug or id from appo apps list.`);
   return false;
 }
 
@@ -793,13 +814,14 @@ async function offerAgentFixes(flags, apiBase) {
   }
 }
 
-/** Resolve which app a verb targets when no positional id is given.
+/** Resolve which app a verb targets when no positional reference is given.
  *  One app -> use it. None -> actionable create hint (exit 1). Several -> a
  *  numbered picker on a TTY; otherwise the list plus a usage hint (exit 2),
- *  since scripts and --json runs cannot answer a prompt. Returns { id } on
+ *  since scripts and --json runs cannot answer a prompt. Returns { id } (the app's
+ *  slug, or its id when it has none) on
  *  success or { exit } when the caller should stop with that code. */
 async function resolveTargetApp(apiBase, env, flags, {
-  usageHint = 'appo start <id>',
+  usageHint = 'appo start <app>',
   selectLabel = 'Select an app to run:',
   quietEmpty = false,
 } = {}) {
@@ -811,21 +833,21 @@ async function resolveTargetApp(apiBase, env, flags, {
   }
   if (apps.length === 1) {
     if (!flags.json) {
-      console.log(`Using ${apps[0].name} (id ${apps[0].id}), your only app.\n`);
+      console.log(`Using ${apps[0].name} (${appLabel(apps[0])}), your only app.\n`);
     }
-    return { id: apps[0].id };
+    return { id: appRef(apps[0]) };
   }
   const interactive = !flags.json && process.stdin.isTTY && process.stdout.isTTY;
   if (!interactive) {
-    console.error(`Several apps found. Pass an id: ${usageHint}`);
+    console.error(`Several apps found. Pass a slug or id: ${usageHint}`);
     for (const a of apps) {
-      console.error(`  ${String(a.id).padEnd(5)} ${a.name}  ${a.base_url}`);
+      console.error(`  ${appRef(a).padEnd(20)} ${a.name}  ${a.base_url}`);
     }
     return { exit: 2 };
   }
   console.log(selectLabel);
   apps.forEach((a, i) => {
-    console.log(`  ${i + 1}) ${a.name}  (id ${a.id})  ${a.base_url}`);
+    console.log(`  ${i + 1}) ${a.name}  (${appLabel(a)})  ${a.base_url}`);
   });
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   let answer;
@@ -839,7 +861,7 @@ async function resolveTargetApp(apiBase, env, flags, {
     console.error('Invalid choice.');
     return { exit: 2 };
   }
-  return { id: apps[n - 1].id };
+  return { id: appRef(apps[n - 1]) };
 }
 
 /** Ensure the URL carries a scheme; a bare domain (`tuosito.com`) gets https
@@ -1045,7 +1067,7 @@ async function createAndStart(apiBase, env, flags, rawUrl, usage, { installOnly 
     throw err;
   }
   if (!flags.json) { console.log(`Created ${cleanText(app.name ?? name)}.`); }
-  const code = await runStart(apiBase, env, flags, app.id, { installOnly, url: base_url });
+  const code = await runStart(apiBase, env, flags, appRef(app), { installOnly, url: base_url });
   return code;
 }
 
@@ -1055,7 +1077,7 @@ async function runGuidedVerb(command, apiBase, env, flags, target) {
   const installOnly = command === 'install';
   const usage = command === 'new'
     ? 'Usage: appo new <url> [--name <n>] [--fix self|appo] [--phone iphone|android] [--iphone direct|testflight] [--appo-help yes|no] [--owner-authorized --accept-tos] [--json]'
-    : `Usage: appo ${command} [url|id] [--fix self|appo] [--phone iphone|android] [--iphone direct|testflight] [--appo-help yes|no] [--json]`;
+    : `Usage: appo ${command} [url|app] [--fix self|appo] [--phone iphone|android] [--iphone direct|testflight] [--appo-help yes|no] [--json]`;
   const parsed = parseAnswerFlags(flags);
   if (parsed.exit) { return parsed.exit; }
 
@@ -1067,12 +1089,12 @@ async function runGuidedVerb(command, apiBase, env, flags, target) {
     return createAndStart(apiBase, env, flags, address, usage);
   }
 
-  if (address && /^\d+$/.test(address)) {
+  if (address && appReference(address) !== 'address') {
     return runStart(apiBase, env, flags, address, { installOnly });
   }
   if (!address) {
     const resolved = await resolveTargetApp(apiBase, env, flags, {
-      usageHint: `appo ${command} <id>`,
+      usageHint: `appo ${command} <app>`,
       selectLabel: `Select an app to ${command}:`,
       quietEmpty: true,
     });
@@ -1089,7 +1111,7 @@ async function runGuidedVerb(command, apiBase, env, flags, target) {
   if (!(await ensureLoggedIn(flags, apiBase, env))) { return 1; }
   const existing = await findAppByAddress(apiBase, env, address);
   if (existing) {
-    return runStart(apiBase, env, flags, existing.id, { installOnly, url: address });
+    return runStart(apiBase, env, flags, appRef(existing), { installOnly, url: address });
   }
   return createAndStart(apiBase, env, flags, address, usage, { installOnly });
 }
@@ -1098,11 +1120,11 @@ async function runGuidedVerb(command, apiBase, env, flags, target) {
 async function runWithoutArguments(apiBase, env, flags) {
   if (!storedToken(env)) { console.log(SHORT_USAGE); return 0; }
   const apps = await ops.listApps(apiBase, env);
-  if (apps.length === 1) { return runStart(apiBase, env, flags, apps[0].id); }
+  if (apps.length === 1) { return runStart(apiBase, env, flags, appRef(apps[0])); }
   console.log(SHORT_USAGE);
   if (apps.length > 1) {
     console.log('');
-    for (const a of apps) { console.log(`  ${String(a.id).padEnd(5)} ${cleanText(a.name)}  ${cleanText(a.base_url)}`); }
+    for (const a of apps) { console.log(`  ${cleanText(appRef(a)).padEnd(20)} ${cleanText(a.name)}  ${cleanText(a.base_url)}`); }
   }
   return 0;
 }
@@ -1357,19 +1379,19 @@ export async function run(argv) {
             return 0;
           }
           for (const a of apps) {
-            console.log(`  ${String(a.id).padEnd(5)} ${a.name}  [${a.publication_state}]  ${a.base_url}`);
+            console.log(`  ${appRef(a).padEnd(20)} ${a.name}  [${a.publication_state}]  ${a.base_url}`);
           }
           return 0;
         }
         if (sub === 'show') {
           let id = rest[0];
           if (!id && isInteractive(flags)) {
-            const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo apps show <id>', selectLabel: 'Select an app:' });
+            const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo apps show <app>', selectLabel: 'Select an app:' });
             if (resolved.exit !== undefined) { return resolved.exit; }
             id = String(resolved.id);
           }
           if (!id) {
-            console.error('Usage: appo apps show <id>');
+            console.error('Usage: appo apps show <app>');
             return 2;
           }
           const app = unwrap(await apiFetch(apiBase, 'GET', appPath(id), null, env));
@@ -1378,9 +1400,9 @@ export async function run(argv) {
         }
         if (sub === 'update') {
           let id = rest[0];
-          const usage = 'Usage: appo apps update <id> [--name <n>] [--url <u>] [--icon <https-url>] [--permission <name>=<on|off>] [--prepare <on|off>]';
+          const usage = 'Usage: appo apps update <app> [--name <n>] [--url <u>] [--icon <https-url>] [--permission <name>=<on|off>] [--prepare <on|off>]';
           if (!id && isInteractive(flags)) {
-            const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo apps update <id>', selectLabel: 'Select an app to update:' });
+            const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo apps update <app>', selectLabel: 'Select an app to update:' });
             if (resolved.exit !== undefined) { return resolved.exit; }
             id = String(resolved.id);
           }
@@ -1495,12 +1517,12 @@ export async function run(argv) {
         if (sub === 'check') {
           let id = rest[0];
           if (!id && isInteractive(flags)) {
-            const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo apps check <id>', selectLabel: 'Select an app to check:' });
+            const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo apps check <app>', selectLabel: 'Select an app to check:' });
             if (resolved.exit !== undefined) { return resolved.exit; }
             id = String(resolved.id);
           }
           if (!id) {
-            console.error('Usage: appo apps check <id>');
+            console.error('Usage: appo apps check <app>');
             return 2;
           }
           const res = await ops.checkSite(apiBase, id, env);
@@ -1515,15 +1537,15 @@ export async function run(argv) {
         if (sub === 'remove') {
           let id = rest[0];
           if (!id && isInteractive(flags)) {
-            const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo apps remove <id> [--confirm]', selectLabel: 'Select an app to remove:' });
+            const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo apps remove <app> [--confirm]', selectLabel: 'Select an app to remove:' });
             if (resolved.exit !== undefined) { return resolved.exit; }
             id = String(resolved.id);
           }
           if (!id) {
-            console.error('Usage: appo apps remove <id> [--confirm]');
+            console.error('Usage: appo apps remove <app> [--confirm]');
             return 2;
           }
-          if (!requireAppId(id)) { return 2; }
+          if (!requireAppReference(id)) { return 2; }
           // The server holds the gate: no ?confirm=1 means a dry run (D-16).
           const res = await ops.removeApp(apiBase, id, { confirm: Boolean(flags.confirm) }, env);
           if (flags.json) {
@@ -1543,13 +1565,13 @@ export async function run(argv) {
 
       case 'status': {
         if (!sub && isInteractive(flags)) {
-          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo status <id>', selectLabel: 'Select an app:' });
+          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo status <app>', selectLabel: 'Select an app:' });
           if (resolved.exit !== undefined) { return resolved.exit; }
           sub = String(resolved.id);
         }
-        if (!sub) { console.error('Usage: appo status <id> [--build <buildId>]'); return 2; }
+        if (!sub) { console.error('Usage: appo status <app> [--build <buildId>]'); return 2; }
         const path = flags.build
-          ? appPath(sub, `/builds/${flags.build}`)
+          ? appPath(sub, `/builds/${encodeURIComponent(String(flags.build))}`)
           : appPath(sub);
         const res = await apiFetch(apiBase, 'GET', path, null, env);
         if (flags.json) { console.log(JSON.stringify(res)); return 0; }
@@ -1566,11 +1588,11 @@ export async function run(argv) {
 
       case 'rejection': {
         if (!sub && isInteractive(flags)) {
-          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo rejection <id>', selectLabel: 'Select an app:' });
+          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo rejection <app>', selectLabel: 'Select an app:' });
           if (resolved.exit !== undefined) { return resolved.exit; }
           sub = String(resolved.id);
         }
-        if (!sub) { console.error('Usage: appo rejection <id>'); return 2; }
+        if (!sub) { console.error('Usage: appo rejection <app>'); return 2; }
         try {
           const res = await apiFetch(apiBase, 'GET', appPath(sub, '/rejection'), null, env);
           if (flags.json) { console.log(JSON.stringify(res)); return 0; }
@@ -1586,11 +1608,11 @@ export async function run(argv) {
 
       case 'fix-recipe': {
         if (!sub && isInteractive(flags)) {
-          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo fix-recipe <id>', selectLabel: 'Select an app:' });
+          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo fix-recipe <app>', selectLabel: 'Select an app:' });
           if (resolved.exit !== undefined) { return resolved.exit; }
           sub = String(resolved.id);
         }
-        if (!sub) { console.error('Usage: appo fix-recipe <id>'); return 2; }
+        if (!sub) { console.error('Usage: appo fix-recipe <app>'); return 2; }
         try {
           const res = await apiFetch(apiBase, 'GET', appPath(sub, '/rejection/recipe'), null, env);
           if (flags.json) { console.log(JSON.stringify(res)); return 0; }
@@ -1607,19 +1629,19 @@ export async function run(argv) {
 
       case 'publish': {
         if (!sub && isInteractive(flags)) {
-          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo publish <id>', selectLabel: 'Select an app to publish:' });
+          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo publish <app>', selectLabel: 'Select an app to publish:' });
           if (resolved.exit !== undefined) { return resolved.exit; }
           sub = String(resolved.id);
         }
-        if (!sub) { console.error('Usage: appo publish <id> [--stores <list>] [--confirm]'); return 2; }
+        if (!sub) { console.error('Usage: appo publish <app> [--stores <list>] [--confirm]'); return 2; }
         // --stores is an OPTIONAL override; when ABSENT (undefined), parseStores
         // defaults to the app's canonical stores (both) so the user never has to know
         // store tokens. But an EXPLICIT empty value is a usage error: the user meant
         // to name stores and gave none. '' is falsy (parseStores would default it), so
         // reject it here; `--stores ,,` is caught by the length check below (IN-01).
-        if (flags.stores === '') { console.error('Usage: appo publish <id> [--stores <list>] [--confirm]'); return 2; }
+        if (flags.stores === '') { console.error('Usage: appo publish <app> [--stores <list>] [--confirm]'); return 2; }
         const stores = parseStores(flags.stores);
-        if (stores.length === 0) { console.error('Usage: appo publish <id> [--stores <list>] [--confirm]'); return 2; }
+        if (stores.length === 0) { console.error('Usage: appo publish <app> [--stores <list>] [--confirm]'); return 2; }
         const gated = await confirmGate(flags, { will: 'publish', app_id: previewId(sub), target_stores: stores });
         if (gated !== null) return gated;                       // exit 3, NO write (D-04/D-05/D-07)
         await ops.publishApp(apiBase, sub, stores, env);        // 200 {data: {demo_account}}
@@ -1630,12 +1652,12 @@ export async function run(argv) {
 
       case 'suggest': {
         if (!sub && isInteractive(flags)) {
-          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo suggest <id>', selectLabel: 'Select an app:' });
+          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo suggest <app>', selectLabel: 'Select an app:' });
           if (resolved.exit !== undefined) { return resolved.exit; }
           sub = String(resolved.id);
         }
-        if (!sub) { console.error('Usage: appo suggest <id>'); return 2; }
-        if (!requireAppId(sub)) { return 2; }
+        if (!sub) { console.error('Usage: appo suggest <app>'); return 2; }
+        if (!requireAppReference(sub)) { return 2; }
         const res = await ops.getAdaptationBrief(apiBase, sub, env);
         if (flags.json) { console.log(JSON.stringify(res)); return 0; }
         printAdaptationBrief(sub, res);
@@ -1644,23 +1666,23 @@ export async function run(argv) {
 
       case 'customize': {
         if (!sub && isInteractive(flags)) {
-          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo customize <id>', selectLabel: 'Select an app:' });
+          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo customize <app>', selectLabel: 'Select an app:' });
           if (resolved.exit !== undefined) { return resolved.exit; }
           sub = String(resolved.id);
         }
-        if (!sub) { console.error('Usage: appo customize <id> [--css <c>|--css-file <p|->] [--js <j>|--js-file <p|->] [--preset <name>] [--out <dir>] [--confirm]'); return 2; }
-        if (!requireAppId(sub)) { return 2; }
+        if (!sub) { console.error('Usage: appo customize <app> [--css <c>|--css-file <p|->] [--js <j>|--js-file <p|->] [--preset <name>] [--out <dir>] [--confirm]'); return 2; }
+        if (!requireAppReference(sub)) { return 2; }
         return await runCustomize(apiBase, env, flags, sub);
       }
 
       case 'testflight': {
         if (!sub && isInteractive(flags)) {
-          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo testflight <id> --confirm', selectLabel: 'Select an app:' });
+          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo testflight <app> --confirm', selectLabel: 'Select an app:' });
           if (resolved.exit !== undefined) { return resolved.exit; }
           sub = String(resolved.id);
         }
-        if (!sub) { console.error('Usage: appo testflight <id> --confirm'); return 2; }
-        if (!requireAppId(sub)) { return 2; }
+        if (!sub) { console.error('Usage: appo testflight <app> --confirm'); return 2; }
+        if (!requireAppReference(sub)) { return 2; }
         const gated = await confirmGate(flags, { will: 'testflight_build', app_id: sub });
         if (gated !== null) return gated;
         const build = await ops.requestTestFlightBuild(apiBase, sub, env);
@@ -1672,7 +1694,7 @@ export async function run(argv) {
 
       case 'push': {
         if (!sub && isInteractive(flags)) {
-          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo push <id> --title <t> --body <b> --confirm', selectLabel: 'Select an app for the push:' });
+          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo push <app> --title <t> --body <b> --confirm', selectLabel: 'Select an app for the push:' });
           if (resolved.exit !== undefined) { return resolved.exit; }
           sub = String(resolved.id);
         }
@@ -1680,7 +1702,7 @@ export async function run(argv) {
           if (!flags.title) { flags.title = await askLine('Title: '); }
           if (!flags.body) { flags.body = await askLine('Body: '); }
         }
-        if (!sub || !flags.title || !flags.body) { console.error('Usage: appo push <id> --title <t> --body <b> [--target-url <u>] [--image-path <p>] [--scheduled-at <when>] --confirm'); return 2; }
+        if (!sub || !flags.title || !flags.body) { console.error('Usage: appo push <app> --title <t> --body <b> [--target-url <u>] [--image-path <p>] [--scheduled-at <when>] --confirm'); return 2; }
         // Preview OMITS the recipient count — v1 exposes it only post-send (Pitfall 2);
         // no pre-send audience-size leak.
         const gated = await confirmGate(flags, { will: 'send_push', app_id: previewId(sub), title: flags.title });
@@ -1710,11 +1732,11 @@ export async function run(argv) {
         // platform-addressed-download product decision; out of scope for
         // Phase 253 (see 253-05-SUMMARY.md).
         if (!sub && isInteractive(flags)) {
-          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo download <id>', selectLabel: 'Select an app to download:' });
+          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo download <app>', selectLabel: 'Select an app to download:' });
           if (resolved.exit !== undefined) { return resolved.exit; }
           sub = String(resolved.id);
         }
-        if (!sub) { console.error('Usage: appo download <id> [--build <n>] [--output <path>]'); return 2; }
+        if (!sub) { console.error('Usage: appo download <app> [--build <n>] [--output <path>]'); return 2; }
         try {
           let buildId = flags.build;
           if (!buildId) {
@@ -1762,7 +1784,7 @@ export async function run(argv) {
             console.log(`${CONTRAST}${row}${RESET}`);
           }
           console.log('');
-          console.log('Then run: appo install <id>   (shows the install link for your phone)');
+          console.log('Then run: appo install <app>  (shows the install link for your phone)');
           return 0;
         }
         if (sub === 'list' || sub === undefined) {
@@ -1792,14 +1814,14 @@ export async function run(argv) {
         return await runGuidedVerb('start', apiBase, env, flags, sub);
 
       case 'ship': {
-        // Store-publication verb — `ship <id>` signals publish-intent on an
+        // Store-publication verb — `ship <app>` signals publish-intent on an
         // existing app (this also covers republish / resubmit-after-rejection).
         // Creation lives in `appo new`. No first-vs-Nth distinction is surfaced
         // — the user expresses the outcome, the platform decides build/publish
         // mechanics.
         let appId = sub && !sub.startsWith('--') ? sub : null;
         if (!appId && flags.url === undefined && isInteractive(flags)) {
-          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo ship <id>', selectLabel: 'Select an app to ship:' });
+          const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo ship <app>', selectLabel: 'Select an app to ship:' });
           if (resolved.exit !== undefined) { return resolved.exit; }
           appId = String(resolved.id);
         }
@@ -1808,7 +1830,7 @@ export async function run(argv) {
           // stderr + exit 2 even under --json (the single-object ledger contract
           // applies only once a pipeline step has begun). The retired creation
           // arm (--url/--name) points at its new home: appo new.
-          console.error('Usage: appo ship <id> [--stores <list>] [--yes] [--json]');
+          console.error('Usage: appo ship <app> [--stores <list>] [--yes] [--json]');
           console.error('New app? Create it first: appo new --url <u>');
           return 2;
         }

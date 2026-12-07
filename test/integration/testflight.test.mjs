@@ -77,17 +77,17 @@ describe('appo testflight', () => {
     stubToken();
     const { result, err } = await capture(['testflight', ...API]);
     expect(result).toBe(2);
-    expect(err).toContain('Usage: appo testflight <id> --confirm');
+    expect(err).toContain('Usage: appo testflight <app> --confirm');
   });
 });
 
 describe('appo testflight: app id validation', () => {
-  test('a non-numeric id exits 2 with no request', async () => {
+  test('a reference that is neither a slug nor an id exits 2 with no request', async () => {
     stubToken();
     installMockFetch({ status: 202, body: { data: { id: 3 } } });
-    const { result, err } = await capture(['testflight', 'abc', '--confirm', ...API]);
+    const { result, err } = await capture(['testflight', 'Shop.com', '--confirm', ...API]);
     expect(result).toBe(2);
-    expect(err).toContain('Invalid app id');
+    expect(err).toContain('Invalid app "Shop.com"');
     expect(requests.length).toBe(0);
   });
 });

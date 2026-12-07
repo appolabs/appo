@@ -359,7 +359,7 @@ describe('apps remove', () => {
       console.error = original;
     }
     expect(result).toBe(2);
-    expect(errors.join('\n')).toContain('Usage: appo apps remove <id> [--confirm]');
+    expect(errors.join('\n')).toContain('Usage: appo apps remove <app> [--confirm]');
     expect(requests.length).toBe(0);
   });
 });

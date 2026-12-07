@@ -9,9 +9,9 @@
 // caller resolves env once via activeProfileName(flags.env) and threads it here.
 import { apiFetch } from './api.mjs';
 
-/** Path of an app-scoped v1 endpoint: the app reference (slug or id), then the suffix. */
+/** Path of an app-scoped v1 endpoint: the app reference (slug or id), encoded, then the suffix. */
 export function appPath(reference, suffix = '') {
-  return `/api/v1/apps/${reference}${suffix}`;
+  return `/api/v1/apps/${encodeURIComponent(String(reference))}${suffix}`;
 }
 
 /** Unwrap a v1 `{ data: ... }` envelope to its payload; pass through anything else. */
@@ -67,7 +67,7 @@ export async function listApps(apiBase, env) {
 
 // GET /api/v1/apps/{id}/builds/{buildId} -> 200 { data: AppBuildResource }
 export async function getBuild(apiBase, id, buildId, env) {
-  return unwrap(await apiFetch(apiBase, 'GET', appPath(id, `/builds/${buildId}`), null, env));
+  return unwrap(await apiFetch(apiBase, 'GET', appPath(id, `/builds/${encodeURIComponent(String(buildId))}`), null, env));
 }
 
 // POST /api/v1/apps/{id}/publish -> 200 {data: {demo_account}}. Resolving == success. Do NOT unwrap.

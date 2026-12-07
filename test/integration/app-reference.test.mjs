@@ -60,14 +60,14 @@ test('start <address> still looks the address up among the apps', async () => {
   stubToken();
   installMockFetch([listOf([shop]), started]);
   await capture(() => run(['start', 'shop.com', ...API]));
-  expect(calls()).toEqual(['GET /api/v1/apps', 'POST /api/v1/apps/5/start']);
+  expect(calls()).toEqual(['GET /api/v1/apps', 'POST /api/v1/apps/shop-1/start']);
 });
 
 test('start <https address> still looks the address up among the apps', async () => {
   stubToken();
   installMockFetch([listOf([shop]), started]);
   await capture(() => run(['start', 'https://shop.com', ...API]));
-  expect(calls()).toEqual(['GET /api/v1/apps', 'POST /api/v1/apps/5/start']);
+  expect(calls()).toEqual(['GET /api/v1/apps', 'POST /api/v1/apps/shop-1/start']);
 });
 
 test('an unknown slug prints the not-found message and offers no creation', async () => {
@@ -137,18 +137,18 @@ test('apps list leads each row with the slug', async () => {
 test('the picker without a terminal lists slugs and the usage names <app>', async () => {
   stubToken();
   installMockFetch(listOf([shop, cafe]));
-  const { result, errs } = await capture(() => run(['status', ...API]));
+  const { result, errs } = await capture(() => run(['start', ...API]));
   expect(result).toBe(2);
-  expect(errs[0]).toContain('appo status <app>');
+  expect(errs[0]).toContain('Pass a slug or id: appo start <app>');
   expect(errs[1].trim().startsWith('shop-1')).toBe(true);
 });
 
 test('the only app is announced and targeted by its slug', async () => {
   stubToken();
-  installMockFetch([listOf([shop]), { status: 200, body: { data: shop } }]);
-  const { out } = await capture(() => run(['status', ...API]));
+  installMockFetch([listOf([shop]), started]);
+  const { out } = await capture(() => run(['start', ...API]));
   expect(out.join('\n')).toContain('Using Shop (shop-1), your only app.');
-  expect(calls()).toEqual(['GET /api/v1/apps', 'GET /api/v1/apps/shop-1']);
+  expect(calls()).toEqual(['GET /api/v1/apps', 'POST /api/v1/apps/shop-1/start']);
 });
 
 test('apps show names the app by its slug', async () => {

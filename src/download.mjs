@@ -24,7 +24,7 @@ export async function downloadArtifact(apiBase, appId, buildId, env, output) {
     throw new Error('Not authenticated. Run `appo login` first.');
   }
 
-  const res = await fetch(`${apiBase}${appPath(appId, `/builds/${buildId}/download`)}`, {
+  const res = await fetch(`${apiBase}${appPath(appId, `/builds/${encodeURIComponent(String(buildId))}/download`)}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
     redirect: 'follow',
   }).catch((err) => { throw fromFetchFailure(err); });

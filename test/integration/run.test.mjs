@@ -170,7 +170,7 @@ test('devices register hint says "appo install", never "appo preview"', async ()
   installMockFetch({ status: 200, body: { data: { url: 'http://test.local/device-register/enroll?sig=x' }, message: 'OK' } });
   const { lines } = await captureLog(() => run(['devices', 'register', ...API]));
   const out = lines.join('\n');
-  expect(out).toContain('appo install <id>');
+  expect(out).toContain('appo install <app>');
   expect(out).not.toContain('appo preview');
 });
 

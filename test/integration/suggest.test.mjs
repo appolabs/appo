@@ -222,7 +222,7 @@ describe('appo suggest', () => {
     installMockFetch({ status: 200, body: brief() });
     const { result, errors } = await silentRun(['suggest', ...API]);
     expect(result).toBe(2);
-    expect(errors.join('\n')).toContain('Usage: appo suggest <id>');
+    expect(errors.join('\n')).toContain('Usage: appo suggest <app>');
     expect(requests.length).toBe(0);
   });
 
