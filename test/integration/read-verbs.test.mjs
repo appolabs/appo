@@ -412,3 +412,22 @@ test('fix-recipe missing id returns 2', async () => {
     console.error = original;
   }
 });
+
+const declineStatus = async (decline) => {
+  stubToken();
+  installMockFetch({ status: 200, body: { data: { id: 7, primary_action: null, decline } } });
+  return (await captureLog(() => run(['status', '7', ...API]))).lines.map((l) => l.trim());
+};
+
+test('status prints finding and fix of a declined app with a catalog reason', async () => {
+  const lines = await declineStatus({ reason: 'no_https', finding: 'The site has no HTTPS.', fix: 'Serve it over HTTPS.', note: null });
+  expect(lines).toContain('The site has no HTTPS.');
+  expect(lines).toContain('What would change the answer: Serve it over HTTPS.');
+});
+
+test('status prints only the note of a declined app with reason other, no empty lines', async () => {
+  const lines = await declineStatus({ reason: 'other', finding: null, fix: null, note: 'The site is a login wall.' });
+  expect(lines).toContain('The site is a login wall.');
+  expect(lines.some((l) => l.startsWith('What would change the answer'))).toBe(false);
+  expect(lines.some((l) => l.trim() === '')).toBe(false);
+});

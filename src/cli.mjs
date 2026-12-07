@@ -255,8 +255,9 @@ function printApp(app) {
     say(`Demo account for the store review: needed, not provided yet (${cleanText(app.demo_account.url)}).`);
   }
   if (app.decline) {
-    say(`${cleanText(app.decline.finding)}`);
-    say(`What would change the answer: ${cleanText(app.decline.fix)}`);
+    // reason "other" carries only the operator's note; the others carry finding and fix.
+    if (app.decline.finding) say(cleanText(app.decline.finding));
+    if (app.decline.fix) say(`What would change the answer: ${cleanText(app.decline.fix)}`);
     if (app.decline.note) say(cleanText(app.decline.note));
   } else if (app.preparation) {
     const who = app.preparation.mode === 'appo_managed' ? 'Appo adapts the website' : 'You adapt the website';
