@@ -1,6 +1,6 @@
 {
   "name": "@appolabs/appo",
-  "version": "6.2.8",
+  "version": "6.2.9",
   "description": "Appo CLI: turn a website into iOS and Android apps and publish them on the App Store and Google Play, from your terminal or an AI agent.",
   "license": "MIT",
   "repository": {
