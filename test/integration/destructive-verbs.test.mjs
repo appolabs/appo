@@ -155,6 +155,18 @@ describe.each([
     expect(err).toContain('"android"');
   });
 
+  test.each([
+    ['--stores', ''],
+    ['--stores=,,'],
+  ])('an explicit empty value (%s %s) returns 2 and issues no request', async (...stores) => {
+    stubToken();
+    installMockFetch({ status: 200, body: { data: {} } });
+    const { result, err } = await captureStderr(() => run([verb, '7', ...stores.filter((s) => s !== undefined), confirmFlag, ...API]));
+    expect(result).toBe(2);
+    expect(requests.length).toBe(0);
+    expect(err).toContain('--stores needs at least one store');
+  });
+
   test('an unknown token returns 2 under --json too, with no request', async () => {
     stubToken();
     installMockFetch({ status: 200, body: { data: {} } });

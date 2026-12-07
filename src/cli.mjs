@@ -1138,19 +1138,18 @@ const STORE_TOKENS = {
   google_playstore: 'google_playstore',
 };
 
-/** Parse --stores once at the boundary. Absent or empty: both stores. Every
- *  token must be one of STORE_TOKENS; the first unknown one is returned as
- *  `invalid` so the caller reports a usage error before any request. */
+/** Parse --stores once at the boundary. Absent (or a bare flag): both stores.
+ *  An explicit value must name at least one store, and every token must be one
+ *  of STORE_TOKENS; otherwise `error` holds the usage message, reported before
+ *  any request. */
 function parseStores(raw) {
-  if (!raw || raw === true) return { stores: ['apple_appstore', 'google_playstore'] };
+  if (raw === undefined || raw === true) return { stores: ['apple_appstore', 'google_playstore'] };
+  const accepted = `Accepted values: ${Object.keys(STORE_TOKENS).join(', ')} (comma-separated).`;
   const tokens = String(raw).split(',').map((s) => s.trim()).filter(Boolean);
+  if (tokens.length === 0) return { error: `--stores needs at least one store. ${accepted}` };
   const invalid = tokens.find((token) => !Object.hasOwn(STORE_TOKENS, token));
-  if (invalid !== undefined) return { invalid };
+  if (invalid !== undefined) return { error: `Unknown store in --stores: "${cleanText(invalid)}". ${accepted}` };
   return { stores: tokens.map((token) => STORE_TOKENS[token]) };
-}
-
-function printUnknownStore(token) {
-  console.error(`Unknown store in --stores: "${cleanText(token)}". Accepted values: ${Object.keys(STORE_TOKENS).join(', ')} (comma-separated).`);
 }
 
 /** One ledger drives both the human stream and the --json summary (D-11/D-12).
@@ -1646,21 +1645,14 @@ export async function run(argv) {
 
       case 'publish': {
         const storeChoice = parseStores(flags.stores);
-        if (storeChoice.invalid !== undefined) { printUnknownStore(storeChoice.invalid); return 2; }
+        if (storeChoice.error !== undefined) { console.error(storeChoice.error); return 2; }
         if (!sub && isInteractive(flags)) {
           const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo publish <app>', selectLabel: 'Select an app to publish:' });
           if (resolved.exit !== undefined) { return resolved.exit; }
           sub = String(resolved.id);
         }
         if (!sub) { console.error('Usage: appo publish <app> [--stores <list>] [--confirm]'); return 2; }
-        // --stores is an OPTIONAL override; when ABSENT (undefined), parseStores
-        // defaults to the app's canonical stores (both) so the user never has to know
-        // store tokens. But an EXPLICIT empty value is a usage error: the user meant
-        // to name stores and gave none. '' is falsy (parseStores would default it), so
-        // reject it here; `--stores ,,` is caught by the length check below (IN-01).
-        if (flags.stores === '') { console.error('Usage: appo publish <app> [--stores <list>] [--confirm]'); return 2; }
         const { stores } = storeChoice;
-        if (stores.length === 0) { console.error('Usage: appo publish <app> [--stores <list>] [--confirm]'); return 2; }
         const gated = await confirmGate(flags, { will: 'publish', app_id: previewId(sub), target_stores: stores });
         if (gated !== null) return gated;                       // exit 3, NO write (D-04/D-05/D-07)
         await ops.publishApp(apiBase, sub, stores, env);        // 200 {data: {demo_account}}
@@ -1839,7 +1831,7 @@ export async function run(argv) {
         // — the user expresses the outcome, the platform decides build/publish
         // mechanics.
         const storeChoice = parseStores(flags.stores);
-        if (storeChoice.invalid !== undefined) { printUnknownStore(storeChoice.invalid); return 2; }
+        if (storeChoice.error !== undefined) { console.error(storeChoice.error); return 2; }
         let appId = sub && !sub.startsWith('--') ? sub : null;
         if (!appId && flags.url === undefined && isInteractive(flags)) {
           const resolved = await resolveTargetApp(apiBase, env, flags, { usageHint: 'appo ship <app>', selectLabel: 'Select an app to ship:' });
