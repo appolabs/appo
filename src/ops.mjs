@@ -9,6 +9,11 @@
 // caller resolves env once via activeProfileName(flags.env) and threads it here.
 import { apiFetch } from './api.mjs';
 
+/** Path of an app-scoped v1 endpoint: the app reference (slug or id), then the suffix. */
+export function appPath(reference, suffix = '') {
+  return `/api/v1/apps/${reference}${suffix}`;
+}
+
 /** Unwrap a v1 `{ data: ... }` envelope to its payload; pass through anything else. */
 export function unwrap(payload) {
   return payload && typeof payload === 'object' && 'data' in payload ? payload.data : payload;
@@ -31,17 +36,17 @@ export async function startApp(apiBase, id, answers, env) {
   for (const key of START_KEYS) {
     if (answers?.[key] !== undefined && answers[key] !== null) body[key] = answers[key];
   }
-  return unwrap(await apiFetch(apiBase, 'POST', `/api/v1/apps/${id}/start`, body, env));
+  return unwrap(await apiFetch(apiBase, 'POST', appPath(id, '/start'), body, env));
 }
 
 // GET /api/v1/apps/{id} -> 200 { data: AppResource }
 export async function getApp(apiBase, id, env) {
-  return unwrap(await apiFetch(apiBase, 'GET', `/api/v1/apps/${id}`, null, env));
+  return unwrap(await apiFetch(apiBase, 'GET', appPath(id), null, env));
 }
 
 // POST /api/v1/apps/{id}/site/check -> 200 { site: {...} | null, message? }
 export async function checkSite(apiBase, id, env) {
-  return apiFetch(apiBase, 'POST', `/api/v1/apps/${id}/site/check`, null, env);
+  return apiFetch(apiBase, 'POST', appPath(id, '/site/check'), null, env);
 }
 
 // GET /api/v1/apps -> 200 { data: AppResource[], links, meta } (paginated, 15 per page).
@@ -62,25 +67,25 @@ export async function listApps(apiBase, env) {
 
 // GET /api/v1/apps/{id}/builds/{buildId} -> 200 { data: AppBuildResource }
 export async function getBuild(apiBase, id, buildId, env) {
-  return unwrap(await apiFetch(apiBase, 'GET', `/api/v1/apps/${id}/builds/${buildId}`, null, env));
+  return unwrap(await apiFetch(apiBase, 'GET', appPath(id, `/builds/${buildId}`), null, env));
 }
 
 // POST /api/v1/apps/{id}/publish -> 200 {data: {demo_account}}. Resolving == success. Do NOT unwrap.
 export async function publishApp(apiBase, id, app_stores, env) {
-  return apiFetch(apiBase, 'POST', `/api/v1/apps/${id}/publish`, { app_stores }, env);
+  return apiFetch(apiBase, 'POST', appPath(id, '/publish'), { app_stores }, env);
 }
 
 // GET /api/v1/apps/{id}/install -> 200 { install }
 // Flat object (no {data:} envelope) — unwrap is a harmless no-op here.
 export async function getInstall(apiBase, id, env) {
-  return unwrap(await apiFetch(apiBase, 'GET', `/api/v1/apps/${id}/install`, null, env));
+  return unwrap(await apiFetch(apiBase, 'GET', appPath(id, '/install'), null, env));
 }
 
 // POST /api/v1/apps/{id}/icon -> 200 { icon_url } (flat, NOT a {data:} envelope).
 // 422 { message, errors: { icon_url: [...] } } on SSRF/validation reject (apiFetch throws).
 // Do NOT unwrap — the body is flat. Read res.icon_url at the call site.
 export async function setIcon(apiBase, id, icon_url, env) {
-  return apiFetch(apiBase, 'POST', `/api/v1/apps/${id}/icon`, { icon_url }, env);
+  return apiFetch(apiBase, 'POST', appPath(id, '/icon'), { icon_url }, env);
 }
 
 // PATCH /api/v1/apps/{id}/permissions -> 200 { permissions } (flat, NOT a {data:} envelope).
@@ -89,13 +94,13 @@ export async function setIcon(apiBase, id, icon_url, env) {
 // { tracking, camera, microphone, nfc } to booleans. An unknown key -> 422 (apiFetch throws).
 // Do NOT unwrap — the body is flat. Read res.permissions at the call site.
 export async function setPermissions(apiBase, id, permissions, env) {
-  return apiFetch(apiBase, 'PATCH', `/api/v1/apps/${id}/permissions`, permissions, env);
+  return apiFetch(apiBase, 'PATCH', appPath(id, '/permissions'), permissions, env);
 }
 
 // GET /api/v1/apps/{id}/adaptation-brief -> 200 flat body (site findings, web view contract, policy).
 // Do NOT unwrap — the body is flat.
 export async function getAdaptationBrief(apiBase, id, env) {
-  return apiFetch(apiBase, 'GET', `/api/v1/apps/${id}/adaptation-brief`, null, env);
+  return apiFetch(apiBase, 'GET', appPath(id, '/adaptation-brief'), null, env);
 }
 
 // DELETE /api/v1/apps/{id}[?confirm=1] -> 200 flat body: dry run { will, confirm_required, note }
@@ -103,16 +108,16 @@ export async function getAdaptationBrief(apiBase, id, env) {
 // Do NOT unwrap — the body is flat. Without confirm no query string is sent.
 export async function removeApp(apiBase, id, { confirm }, env) {
   const query = confirm ? '?confirm=1' : '';
-  return apiFetch(apiBase, 'DELETE', `/api/v1/apps/${id}${query}`, null, env);
+  return apiFetch(apiBase, 'DELETE', appPath(id, query), null, env);
 }
 
 // PATCH /api/v1/apps/{id}/appearance -> 200 flat body. Body: { injected_css?, injected_javascript?, preset?, confirm? }.
 // Do NOT unwrap — the body is flat.
 export async function customizeAppearance(apiBase, id, body, env) {
-  return apiFetch(apiBase, 'PATCH', `/api/v1/apps/${id}/appearance`, body, env);
+  return apiFetch(apiBase, 'PATCH', appPath(id, '/appearance'), body, env);
 }
 
 // POST /api/v1/apps/{id}/builds/testflight -> 202 { data: AppBuildResource }; 409 conflict (apiFetch throws).
 export async function requestTestFlightBuild(apiBase, id, env) {
-  return unwrap(await apiFetch(apiBase, 'POST', `/api/v1/apps/${id}/builds/testflight`, null, env));
+  return unwrap(await apiFetch(apiBase, 'POST', appPath(id, '/builds/testflight'), null, env));
 }

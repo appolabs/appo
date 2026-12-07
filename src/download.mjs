@@ -9,6 +9,7 @@
 // 404 not_found).
 import { storedToken } from './config.mjs';
 import { fromFetchFailure } from './environment-errors.mjs';
+import { appPath } from './ops.mjs';
 import { writeFile } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 
@@ -23,7 +24,7 @@ export async function downloadArtifact(apiBase, appId, buildId, env, output) {
     throw new Error('Not authenticated. Run `appo login` first.');
   }
 
-  const res = await fetch(`${apiBase}/api/v1/apps/${appId}/builds/${buildId}/download`, {
+  const res = await fetch(`${apiBase}${appPath(appId, `/builds/${buildId}/download`)}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
     redirect: 'follow',
   }).catch((err) => { throw fromFetchFailure(err); });

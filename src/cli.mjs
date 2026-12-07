@@ -9,7 +9,7 @@ import {
 import { login, loginWithToken } from './login.mjs';
 import { apiFetch } from './api.mjs';
 import * as ops from './ops.mjs';
-import { unwrap } from './ops.mjs';
+import { unwrap, appPath } from './ops.mjs';
 import { downloadArtifact } from './download.mjs';
 import { renderQr } from './qr.mjs';
 import fs from 'node:fs';
@@ -1372,7 +1372,7 @@ export async function run(argv) {
             console.error('Usage: appo apps show <id>');
             return 2;
           }
-          const app = unwrap(await apiFetch(apiBase, 'GET', `/api/v1/apps/${id}`, null, env));
+          const app = unwrap(await apiFetch(apiBase, 'GET', appPath(id), null, env));
           printApp(app);
           return 0;
         }
@@ -1452,7 +1452,7 @@ export async function run(argv) {
           // No transaction — an earlier throw skips the rest and renders the error (the user re-runs).
           let iconUrl;
           if (Object.keys(body).length > 0) {
-            await apiFetch(apiBase, 'PATCH', `/api/v1/apps/${id}`, body, env);   // 204 -> null
+            await apiFetch(apiBase, 'PATCH', appPath(id), body, env);   // 204 -> null
           }
           if (wantIcon) {
             const res = await ops.setIcon(apiBase, id, flags.icon, env);         // 200 { icon_url }
@@ -1467,7 +1467,7 @@ export async function run(argv) {
           // The PATCH answered 204 (no body), so re-read to echo the resulting preparation.
           let preparation;
           if (wantPrepare) {
-            const app = unwrap(await apiFetch(apiBase, 'GET', `/api/v1/apps/${id}`, null, env));
+            const app = unwrap(await apiFetch(apiBase, 'GET', appPath(id), null, env));
             preparation = app?.preparation;
           }
 
@@ -1549,8 +1549,8 @@ export async function run(argv) {
         }
         if (!sub) { console.error('Usage: appo status <id> [--build <buildId>]'); return 2; }
         const path = flags.build
-          ? `/api/v1/apps/${sub}/builds/${flags.build}`
-          : `/api/v1/apps/${sub}`;
+          ? appPath(sub, `/builds/${flags.build}`)
+          : appPath(sub);
         const res = await apiFetch(apiBase, 'GET', path, null, env);
         if (flags.json) { console.log(JSON.stringify(res)); return 0; }
         const d = unwrap(res);
@@ -1572,7 +1572,7 @@ export async function run(argv) {
         }
         if (!sub) { console.error('Usage: appo rejection <id>'); return 2; }
         try {
-          const res = await apiFetch(apiBase, 'GET', `/api/v1/apps/${sub}/rejection`, null, env);
+          const res = await apiFetch(apiBase, 'GET', appPath(sub, '/rejection'), null, env);
           if (flags.json) { console.log(JSON.stringify(res)); return 0; }
           printRejection(unwrap(res));
           return 0;
@@ -1592,7 +1592,7 @@ export async function run(argv) {
         }
         if (!sub) { console.error('Usage: appo fix-recipe <id>'); return 2; }
         try {
-          const res = await apiFetch(apiBase, 'GET', `/api/v1/apps/${sub}/rejection/recipe`, null, env);
+          const res = await apiFetch(apiBase, 'GET', appPath(sub, '/rejection/recipe'), null, env);
           if (flags.json) { console.log(JSON.stringify(res)); return 0; }
           const recipes = unwrap(res) || [];
           for (const r of recipes) printRecipe(r);
@@ -1689,7 +1689,7 @@ export async function run(argv) {
         if (flags['target-url'])   body.target_url = flags['target-url'];
         if (flags['image-path'])   body.image_path = flags['image-path'];
         if (flags['scheduled-at']) body.scheduled_at = flags['scheduled-at'];
-        const res = await apiFetch(apiBase, 'POST', `/api/v1/apps/${sub}/push-notifications`, body, env);  // 201
+        const res = await apiFetch(apiBase, 'POST', appPath(sub, '/push-notifications'), body, env);  // 201
         if (flags.json) { console.log(JSON.stringify(res)); return 0; }
         // recipients_count is a sibling of `data` (additional) — read off the raw envelope.
         console.log(`Sent to ${res?.recipients_count ?? 0} device(s).`);
@@ -1718,7 +1718,7 @@ export async function run(argv) {
         try {
           let buildId = flags.build;
           if (!buildId) {
-            const builds = unwrap(await apiFetch(apiBase, 'GET', `/api/v1/apps/${sub}/builds`, null, env)) || [];
+            const builds = unwrap(await apiFetch(apiBase, 'GET', appPath(sub, '/builds'), null, env)) || [];
             if (builds.length === 0) {
               console.log(`No builds yet. Prepare one: appo install ${sub}`);
               return 1;

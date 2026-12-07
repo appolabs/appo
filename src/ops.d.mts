@@ -1,6 +1,9 @@
 /** Type stubs for the exported library surface (`@appolabs/appo/ops`).
  *  Hand-maintained: keep in sync with ops.mjs exports. */
 
+/** Path of an app-scoped v1 endpoint: the app reference (slug or id), then the suffix. */
+export function appPath(reference: string | number, suffix?: string): string;
+
 /** Unwrap a v1 `{ data: ... }` envelope to its payload; pass through anything else. */
 export function unwrap(payload: unknown): any;
 
