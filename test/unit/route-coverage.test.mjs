@@ -11,7 +11,7 @@ const TOOL_ROUTES = JSON.parse(readFileSync('test/fixtures/tool-routes.json', 'u
 const COVERING_COMMAND = {
   'apps.store': 'appo new',
   'apps.show': 'appo status',
-  'apps.install.show': 'appo install',
+  'apps.start.store': 'appo start',
   'apps.rejection.show': 'appo rejection',
   'apps.rejection.recipe.show': 'appo fix-recipe',
   'apps.resubmit.store': 'appo ship',
@@ -98,6 +98,12 @@ describe('routes called directly by the 281 commands', () => {
     const req = await call(['apps', 'remove', '7', '--confirm'], { deleted: true, app: 7, name: 'Shop', message: 'Shop was removed.' });
     expect(req.method).toBe('DELETE');
     expect(req.path).toBe('/api/v1/apps/7?confirm=1');
+  });
+
+  test('start sends POST /api/v1/apps/7/start', async () => {
+    const req = await call(['start', '7', '--confirm'], { data: { id: 7 } });
+    expect(req.method).toBe('POST');
+    expect(req.path).toBe('/api/v1/apps/7/start');
   });
 
   test('testflight sends POST /api/v1/apps/7/builds/testflight', async () => {

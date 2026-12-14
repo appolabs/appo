@@ -45,12 +45,6 @@
       "method": "GET"
     }
   ],
-  "preview_app": [
-    {
-      "route": "apps.install.show",
-      "method": "GET"
-    }
-  ],
   "publish_app": [
     {
       "route": "apps.publish.store",
@@ -90,6 +84,12 @@
   "trigger_resubmission": [
     {
       "route": "apps.resubmit.store",
+      "method": "POST"
+    }
+  ],
+  "start_app": [
+    {
+      "route": "apps.start.store",
       "method": "POST"
     }
   ]
