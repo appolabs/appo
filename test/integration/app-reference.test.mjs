@@ -134,6 +134,40 @@ test('apps list leads each row with the slug', async () => {
   expect(out[1].trim().startsWith('cafe')).toBe(true);
 });
 
+test('apps list names apps of an earlier account after the rows', async () => {
+  stubToken();
+  installMockFetch({ status: 200, body: { data: [shop], meta: { last_page: 1, app_recovery: {
+    apps: ['Earlier Shop', 'Earlier Blog'],
+    expires_at: '2027-01-17T10:00:00+00:00',
+    decide_url: 'https://app.example.test/dashboard',
+    message: 'Apps of an earlier Appo account with this email are waiting.',
+  } } } });
+  const { result, out } = await capture(() => run(['apps', 'list', ...API]));
+  expect(result).toBe(0);
+  expect(out[0].trim().startsWith('shop-1')).toBe(true);
+  expect(out[1]).toMatch(/^\s+recover\s+2 app\(s\) of an earlier account are waiting until 2027-01-17: decide on https:\/\/app\.example\.test\/dashboard$/);
+});
+
+test('apps list with no apps still names the waiting apps', async () => {
+  stubToken();
+  installMockFetch({ status: 200, body: { data: [], meta: { last_page: 1, app_recovery: {
+    apps: ['Earlier Shop', 'Earlier Blog'],
+    expires_at: '2027-01-17T10:00:00+00:00',
+    decide_url: 'https://app.example.test/dashboard',
+    message: 'Apps of an earlier Appo account with this email are waiting.',
+  } } } });
+  const { result, out } = await capture(() => run(['apps', 'list', ...API]));
+  expect(result).toBe(0);
+  expect(out[0]).toMatch(/No apps yet/);
+  expect(out[1]).toMatch(/recover\s+2 app\(s\)/);
+});
+
+test('listApps keeps returning the plain array', async () => {
+  stubToken();
+  installMockFetch({ status: 200, body: { data: [shop], meta: { last_page: 1, app_recovery: null } } });
+  expect(await ops.listApps('http://test.local')).toEqual([shop]);
+});
+
 test('the picker without a terminal lists slugs and the usage names <app>', async () => {
   stubToken();
   installMockFetch(listOf([shop, cafe]));

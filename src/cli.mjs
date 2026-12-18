@@ -295,6 +295,14 @@ function printRejection(d) {
   line('required_action', d.required_action);
 }
 
+/** One line when apps of an earlier account with the same email wait for the
+ *  user's decision on the dashboard (meta.app_recovery of GET /api/v1/apps). */
+function printAppRecovery(r) {
+  if (!r || !Array.isArray(r.apps) || r.apps.length === 0) return;
+  const until = typeof r.expires_at === 'string' ? r.expires_at.slice(0, 10) : 'the expiry';
+  console.log(`  ${'recover'.padEnd(18)} ${r.apps.length} app(s) of an earlier account are waiting until ${until}: decide on ${r.decide_url}`);
+}
+
 /** Curated render of one fix recipe (AppRecipeResource item). Prints slug/fix_type
  *  then the agent_steps and limitations string arrays, one per line, indented. */
 function printRecipe(r) {
@@ -1266,11 +1274,13 @@ export async function run(argv) {
         }
         // Confirming whoami: GET /api/v1/apps doubles as the liveness probe +
         // app count (same as `case 'whoami'`). The token is NEVER printed.
-        const apps = unwrap(await apiFetch(apiBase, 'GET', '/api/v1/apps', null, env)) || [];
+        const payload = await apiFetch(apiBase, 'GET', '/api/v1/apps', null, env);
+        const apps = unwrap(payload) || [];
         const line = (k, v) => console.log(`  ${k.padEnd(18)} ${v}`);
         line('env', env);
         line('api_base', apiBase);
         line('status', `ready — ${apps.length} app(s). Next: appo new --url <u>`);
+        printAppRecovery(payload?.meta?.app_recovery);
         return 0;
       }
 
@@ -1317,11 +1327,13 @@ export async function run(argv) {
           // GET /api/v1/apps doubles as the liveness probe + app count. No v1
           // self-identity endpoint exists (backend gap, D-12) — report env +
           // api_base + count only. The token is NEVER printed.
-          const apps = unwrap(await apiFetch(apiBase, 'GET', '/api/v1/apps', null, env)) || [];
+          const payload = await apiFetch(apiBase, 'GET', '/api/v1/apps', null, env);
+          const apps = unwrap(payload) || [];
           const line = (k, v) => console.log(`  ${k.padEnd(18)} ${v}`);
           line('env', env);
           line('api_base', apiBase);
           line('status', `authenticated — ${apps.length} app(s)`);
+          printAppRecovery(payload?.meta?.app_recovery);
           return 0;
         } catch (err) {
           if (err.status === 401) {
@@ -1390,14 +1402,14 @@ export async function run(argv) {
           return 0;
         }
         if (sub === 'list') {
-          const apps = await ops.listApps(apiBase, env);
+          const { apps, appRecovery } = await ops.listAppsWithRecovery(apiBase, env);
           if (apps.length === 0) {
             console.log('No apps yet. Create one: appo new --url <u>');
-            return 0;
           }
           for (const a of apps) {
             console.log(`  ${appRef(a).padEnd(20)} ${a.name}  [${a.publication_state}]  ${a.base_url}`);
           }
+          printAppRecovery(appRecovery);
           return 0;
         }
         if (sub === 'show') {

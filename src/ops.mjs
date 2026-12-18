@@ -52,17 +52,26 @@ export async function checkSite(apiBase, id, env) {
 // GET /api/v1/apps -> 200 { data: AppResource[], links, meta } (paginated, 15 per page).
 // Follows the paginator until the last page so callers see every app.
 export async function listApps(apiBase, env) {
+  return (await listAppsWithRecovery(apiBase, env)).apps;
+}
+
+// Same as listApps, plus meta.app_recovery of the first page: apps of an earlier
+// account with the same email, waiting for the user's decision on the dashboard
+// ({ apps, expires_at, decide_url, message }), or null.
+export async function listAppsWithRecovery(apiBase, env) {
   const apps = [];
+  let appRecovery = null;
   for (let page = 1; ; page++) {
     const path = page === 1 ? '/api/v1/apps' : `/api/v1/apps?page=${page}`;
     const payload = await apiFetch(apiBase, 'GET', path, null, env);
+    if (page === 1) appRecovery = payload?.meta?.app_recovery ?? null;
     const items = unwrap(payload);
     if (Array.isArray(items)) apps.push(...items);
     const lastPage = payload?.meta?.last_page;
     const hasNext = typeof lastPage === 'number' ? page < lastPage : Boolean(payload?.links?.next);
     if (!hasNext || !Array.isArray(items) || items.length === 0) break;
   }
-  return apps;
+  return { apps, appRecovery };
 }
 
 // GET /api/v1/apps/{id}/builds/{buildId} -> 200 { data: AppBuildResource }

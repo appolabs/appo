@@ -41,6 +41,13 @@ export function getApp(apiBase: string, id: string | number, env?: string): Prom
 export function checkSite(apiBase: string, id: string | number, env?: string): Promise<any>;
 
 export function listApps(apiBase: string, env?: string): Promise<any[]>;
+export interface AppRecovery {
+  apps: string[];
+  expires_at: string;
+  decide_url: string;
+  message: string;
+}
+export function listAppsWithRecovery(apiBase: string, env?: string): Promise<{ apps: any[]; appRecovery: AppRecovery | null }>;
 
 export function getBuild(
   apiBase: string,

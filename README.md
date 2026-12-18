@@ -402,6 +402,10 @@ storing it; a rejected token is not written. Create the token in the dashboard.
 the revocation fails. `appo whoami` reports the environment, the API base and
 your app count, which also shows the token works. It never prints the token.
 
+When apps of an earlier Appo account with the same email are waiting to be
+recovered, `appo whoami`, `appo init` and `appo apps list` add a `recover` line
+with their count, the expiry date and the dashboard address where you decide.
+
 ### Environments
 
 ```bash

@@ -58,6 +58,25 @@ test('init --token bootstraps the profile + confirming whoami, returns 0', async
   expect(lines.join('\n')).not.toMatch(/good-pat/); // token never echoed
 });
 
+test('init names apps of an earlier account waiting on the dashboard', async () => {
+  const listing = { status: 200, body: { data: [], meta: { app_recovery: {
+    apps: ['Earlier Shop', 'Earlier Blog'],
+    expires_at: '2027-01-17T10:00:00+00:00',
+    decide_url: 'https://app.example.test/dashboard',
+    message: 'Apps of an earlier Appo account with this email are waiting.',
+  } } } };
+  installMockFetch([listing, listing]);
+
+  const { result, lines } = await captureAll(() =>
+    run(['init', '--token', 'good-pat', '--api', 'http://test.local']),
+  );
+
+  expect(result).toBe(0);
+  const out = lines.join('\n');
+  expect(out).toMatch(/recover\s+2 app\(s\) of an earlier account are waiting until 2027-01-17: decide on https:\/\/app\.example\.test\/dashboard/);
+  expect(out).not.toMatch(/good-pat/);
+});
+
 test('init is idempotent: already configured env is not clobbered', async () => {
   // Seed the active 'default' profile and a sibling 'production' profile.
   writeProfile('default', { api_base: 'http://test.local', token: 'existing-tok' });

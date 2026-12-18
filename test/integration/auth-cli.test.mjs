@@ -145,6 +145,32 @@ test('whoami 200 reports env + api_base + app count, never the token', async () 
   expect(out).not.toMatch(/disk-tok/);
 });
 
+test('whoami names apps of an earlier account waiting on the dashboard', async () => {
+  writeProfile('default', { api_base: 'http://test.local', token: 'disk-tok' });
+  installMockFetch({ status: 200, body: { data: [], meta: { app_recovery: {
+    apps: ['Earlier Shop', 'Earlier Blog'],
+    expires_at: '2027-01-17T10:00:00+00:00',
+    decide_url: 'https://app.example.test/dashboard',
+    message: 'Apps of an earlier Appo account with this email are waiting.',
+  } } } });
+
+  const { result, lines } = await captureAll(() => run(['whoami', ...API]));
+
+  expect(result).toBe(0);
+  const out = lines.join('\n');
+  expect(out).toMatch(/recover\s+2 app\(s\) of an earlier account are waiting until 2027-01-17: decide on https:\/\/app\.example\.test\/dashboard/);
+  expect(out).not.toMatch(/disk-tok/);
+});
+
+test('whoami without a recovery offer prints no recover line', async () => {
+  writeProfile('default', { api_base: 'http://test.local', token: 'disk-tok' });
+  installMockFetch({ status: 200, body: { data: [{ id: 1 }], meta: { app_recovery: null } } });
+
+  const { lines } = await captureAll(() => run(['whoami', ...API]));
+
+  expect(lines.join('\n')).not.toMatch(/recover/);
+});
+
 test('whoami 401 names the env + appo login, exit 1, no token printed', async () => {
   writeProfile('default', { api_base: 'http://test.local', token: 'disk-tok' });
   installMockFetch({ status: 401, body: { error: 'unauthorized' } });
