@@ -30,7 +30,7 @@ export async function createApp(apiBase, { name, base_url, prep_mode, owner_auth
 
 // POST /api/v1/apps/{id}/start -> 200 { data: AppResource + decision + install }.
 // The body carries only the answers present; the server computes the next decision.
-const START_KEYS = ['fix', 'phone', 'iphone_install', 'appo_help', 'install_only', 'owner_authorized', 'accepted_tos'];
+const START_KEYS = ['fix', 'phone', 'iphone_start', 'iphone_install', 'appo_help', 'install_only', 'owner_authorized', 'accepted_tos'];
 export async function startApp(apiBase, id, answers, env) {
   const body = {};
   for (const key of START_KEYS) {

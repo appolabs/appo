@@ -232,9 +232,113 @@ test('install posts install_only, prints the link and does not wait', async () =
   installMockFetch([started({ install: readyTry })]);
   const { result, out } = await capture(() => run(['install', '7', '--phone', 'iphone', '--iphone', 'direct', ...API]));
   expect(result).toBe(0);
-  expect(startBodies()).toEqual([{ phone: 'iphone', iphone_install: 'direct', install_only: true }]);
+  expect(startBodies()).toEqual([{ phone: 'iphone', iphone_start: 'install', iphone_install: 'direct', install_only: true }]);
   expect(out.join('\n')).toContain('https://p.example/abc');
   expect(state.prompts.length).toBe(0);
+});
+
+const startDecision = {
+  key: 'iphone_start',
+  question: 'How should the app start on your iPhone?',
+  assistant_may_answer: false,
+  options: [
+    { key: 'iphone_start=appo_app', value: 'appo_app', label: 'Open it in the Appo app', wait: 'now', cli: { flags: ['--start', 'appo_app'] } },
+    { key: 'iphone_start=install', value: 'install', label: 'Install your own app', wait: '1 or 2 days', cli: { flags: ['--start', 'install'] } },
+  ],
+};
+
+test('--start sends iphone_start in the start body', async () => {
+  stubToken();
+  installMockFetch([started({ install: readyTry })]);
+  const { result } = await capture(() => run(['start', '7', '--start', 'appo_app', ...API]));
+  expect(result).toBe(0);
+  expect(startBodies()).toEqual([{ iphone_start: 'appo_app' }]);
+});
+
+test('--start with an unknown value exits 2 naming the values, before any request', async () => {
+  stubToken();
+  installMockFetch([]);
+  const { result, errs } = await capture(() => run(['start', '7', '--start', 'foo', ...API]));
+  expect(result).toBe(2);
+  expect(errs.join('\n')).toMatch(/--start .*appo_app or install/);
+  expect(requests.length).toBe(0);
+});
+
+test('an interactive start asks the start way, sends the answer and follows the next response', async () => {
+  stubToken();
+  setTty(true);
+  installMockFetch([
+    started({ decision: startDecision, install: readyTry }),
+    started({ install: readyTry }),
+    started({ install: readyTry }),
+  ]);
+  state.answers = ['2', ''];
+  const { result, out } = await capture(() => run(['start', '7', ...API]));
+  expect(result).toBe(0);
+  const bodies = startBodies();
+  expect(bodies[0]).toEqual({});
+  expect(bodies[1]).toEqual({ iphone_start: 'install' });
+  expect(out.join('\n')).toContain('Install your own app');
+  expect(out.join('\n')).toContain('Next time: appo start 7 --start install');
+});
+
+test('a start without a terminal prints the install block of a pending start way and exits 0', async () => {
+  stubToken();
+  installMockFetch([started({ decision: startDecision, install: readyTry })]);
+  const { result, all } = await capture(() => run(['start', '7', ...API]));
+  expect(result).toBe(0);
+  expect(all).toContain('https://p.example/abc');
+  expect(requests.length).toBe(1);
+});
+
+test('--json with a pending start way prints data with decision and install, exit 0', async () => {
+  stubToken();
+  installMockFetch([started({ decision: startDecision, install: readyTry })]);
+  const { result, out } = await capture(() => run(['start', '7', '--json', ...API]));
+  expect(result).toBe(0);
+  const data = JSON.parse(out.join('')).data;
+  expect(data.decision.key).toBe('iphone_start');
+  expect(data.install.install_url).toBe('https://p.example/abc');
+});
+
+test('a decision key unknown to this client with an install block prints the block', async () => {
+  stubToken();
+  setTty(true);
+  const unknown = { ...startDecision, key: 'something_new' };
+  installMockFetch([started({ decision: unknown, install: readyTry })]);
+  const { result, all } = await capture(() => run(['start', '7', ...API]));
+  expect(result).toBe(0);
+  expect(all).toContain('https://p.example/abc');
+  expect(all).not.toContain('Nothing more to answer right now.');
+});
+
+test('install never asks the start way and still prints the link', async () => {
+  stubToken();
+  setTty(true);
+  installMockFetch([started({ decision: startDecision, install: readyTry })]);
+  const { result, out } = await capture(() => run(['install', '7', ...API]));
+  expect(result).toBe(0);
+  expect(startBodies()).toEqual([{ iphone_start: 'install', install_only: true }]);
+  expect(out.join('\n')).toContain('https://p.example/abc');
+  expect(state.prompts.length).toBe(0);
+});
+
+test('install asks the install way when the server sends iphone_install', async () => {
+  stubToken();
+  setTty(true);
+  const wayDecision = {
+    key: 'iphone_install',
+    question: 'Which install way?',
+    options: [
+      { key: 'iphone_install=direct', value: 'direct', label: 'Direct', wait: 'now', cli: { flags: ['--iphone', 'direct'] } },
+      { key: 'iphone_install=testflight', value: 'testflight', label: 'TestFlight', wait: '1 day', cli: { flags: ['--iphone', 'testflight'] } },
+    ],
+  };
+  installMockFetch([started({ decision: wayDecision }), started({ install: readyTry })]);
+  state.answers = ['1'];
+  const { result } = await capture(() => run(['install', '7', ...API]));
+  expect(result).toBe(0);
+  expect(startBodies()[1]).toEqual({ iphone_start: 'install', iphone_install: 'direct', install_only: true });
 });
 
 test('a state that is not ready prints the message and when to check again', async () => {

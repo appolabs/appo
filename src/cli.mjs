@@ -25,13 +25,14 @@ const USAGE = `appo — create and manage Appo apps from the terminal
 Start here:
   appo new <url> [--name <n>]     Create your app from a website address and walk it to your phone
   appo start [url|app]            Resume the guided session: asks what is still needed, ends with the app on your phone
-  appo install [url|app]          Show the link to open the app on a phone and stop
+  appo install [url|app]          Install your own app (your name and icon) on your phone and show its link
   appo ship <app> [--stores <list>] [--yes]   Ship it to the stores (republish / resubmit after a rejection too)
   appo status <app>               Where the app stands and what comes next
 
   Answer the questions up front, for scripts and agents:
     --fix self|appo               Who adapts the website
     --phone iphone|android        Which phone you install it on
+    --start appo_app|install      How an iPhone starts it: at once in the Appo app, or by installing your app
     --iphone direct|testflight    How an iPhone installs it
     --appo-help yes|no            Whether Appo's team helps with the next step
     --owner-authorized --accept-tos   Confirm you own the site and accept the Terms
@@ -713,6 +714,7 @@ function parseConsentFlag(value) {
 const ANSWER_FLAGS = [
   { flag: 'fix', key: 'fix', values: ['self', 'appo'] },
   { flag: 'phone', key: 'phone', values: ['iphone', 'android'] },
+  { flag: 'start', key: 'iphone_start', values: ['appo_app', 'install'] },
   { flag: 'iphone', key: 'iphone_install', values: ['direct', 'testflight'] },
   { flag: 'appo-help', key: 'appo_help', values: ['yes', 'no'] },
 ];
@@ -939,6 +941,9 @@ async function askDecision(decision) {
 }
 
 const GATING_KEYS = ['fix', 'phone', 'iphone_install'];
+/** Questions that are asked in an interactive session only. A run that cannot ask,
+ *  or the install verb, goes on to the install block the server sends with them. */
+const ASKED_KEYS = ['iphone_start'];
 const MAX_ROUNDS = 8;
 
 /** The guided session: posts the answers collected so far to start and follows the
@@ -948,6 +953,9 @@ async function runStart(apiBase, env, flags, id, { installOnly = false, url = nu
   if (parsed.exit) { return parsed.exit; }
   /** @type {Record<string, any>} */
   const answers = { ...parsed.answers };
+  // Opening the link on a phone already states the intent to install; this verb
+  // states it before the phone is in hand, so the own app starts through the install way.
+  if (installOnly) { answers.iphone_start = 'install'; }
   if (parseConsentFlag(flags['owner-authorized']) && parseConsentFlag(flags['accept-tos'])) {
     answers.owner_authorized = true;
     answers.accepted_tos = true;
@@ -959,6 +967,7 @@ async function runStart(apiBase, env, flags, id, { installOnly = false, url = nu
   let consentSettled = false;
   let waited = false;
   let helpAnswered = false;
+  const askedKeys = new Set();
 
   const finish = (code) => {
     if (interactive && asked && Object.keys(given).length > 0) {
@@ -985,7 +994,9 @@ async function runStart(apiBase, env, flags, id, { installOnly = false, url = nu
     const decision = data.decision ?? null;
     const installBlock = data.install ?? null;
 
-    const pending = decision && (GATING_KEYS.includes(decision.key)
+    const askedWay = decision && ASKED_KEYS.includes(decision.key)
+      && interactive && !installOnly && !askedKeys.has(decision.key);
+    const pending = decision && (GATING_KEYS.includes(decision.key) || askedWay
       || (decision.key === 'appo_help' && !installOnly && (!installBlock || waited)));
     if (pending) {
       if (!interactive) {
@@ -998,6 +1009,7 @@ async function runStart(apiBase, env, flags, id, { installOnly = false, url = nu
         return 2;
       }
       asked = true;
+      askedKeys.add(decision.key);
       answers[decision.key] = option.value;
       given[decision.key] = option.cli?.flags ?? [FLAG_OF_KEY[decision.key], option.value];
       if (decision.key === 'appo_help') { helpAnswered = true; }
@@ -1086,8 +1098,8 @@ async function createAndStart(apiBase, env, flags, rawUrl, usage, { installOnly 
 async function runGuidedVerb(command, apiBase, env, flags, target) {
   const installOnly = command === 'install';
   const usage = command === 'new'
-    ? 'Usage: appo new <url> [--name <n>] [--fix self|appo] [--phone iphone|android] [--iphone direct|testflight] [--appo-help yes|no] [--owner-authorized --accept-tos] [--json]'
-    : `Usage: appo ${command} [url|app] [--fix self|appo] [--phone iphone|android] [--iphone direct|testflight] [--appo-help yes|no] [--json]`;
+    ? 'Usage: appo new <url> [--name <n>] [--fix self|appo] [--phone iphone|android] [--start appo_app|install] [--iphone direct|testflight] [--appo-help yes|no] [--owner-authorized --accept-tos] [--json]'
+    : `Usage: appo ${command} [url|app] [--fix self|appo] [--phone iphone|android] [--start appo_app|install] [--iphone direct|testflight] [--appo-help yes|no] [--json]`;
   const parsed = parseAnswerFlags(flags);
   if (parsed.exit) { return parsed.exit; }
 

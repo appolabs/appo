@@ -26,6 +26,7 @@ export function startApp(
   answers: {
     fix?: 'self' | 'appo';
     phone?: 'iphone' | 'android';
+    iphone_start?: 'appo_app' | 'install';
     iphone_install?: 'direct' | 'testflight';
     appo_help?: 'yes' | 'no';
     install_only?: boolean;
