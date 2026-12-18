@@ -330,6 +330,8 @@ function printPreview(preview) {
   line('app_id', preview.app_id);
   line('target_stores', Array.isArray(preview.target_stores) ? preview.target_stores.join(', ') : preview.target_stores);
   line('title', preview.title);
+  line('reach', preview.reach);
+  line('resets', preview.resets);
   line('current_state', preview.current_state);
   line('target_state', preview.target_state);
   line('note', preview.note);
@@ -340,7 +342,7 @@ function printPreview(preview) {
  *  preview-gated — they execute on receipt — so the CLI gates before issuing the
  *  write (D-04/D-05). Returns null to proceed with the POST, or exit code 3
  *  (confirm required, D-07) when gated. Pure decision/presentation — no fetch. */
-async function confirmGate(flags, preview) {
+async function confirmGate(flags, preview, canProceed = true) {
   if (flags.confirm) return null;
   if (flags.json) {
     console.log(JSON.stringify({ ...preview, confirm_required: true }));
@@ -348,10 +350,48 @@ async function confirmGate(flags, preview) {
   }
   printPreview(preview);
   // Interactive sessions turn the gate into a question; scripts keep exit 3.
-  if (isInteractive(flags) && isYes(await askLine('Proceed? [y/N] '))) {
+  if (canProceed && isInteractive(flags) && isYes(await askLine('Proceed? [y/N] '))) {
     return null;
   }
   return 3;
+}
+
+/** The push allowance object of an API response, or null when the backend does not send one. */
+function readPushAllowance(value) {
+  const a = value?.push_allowance;
+  if (!a || typeof a !== 'object' || !Number.isFinite(a.devices)) return null;
+  return a;
+}
+
+/** YYYY-MM-DD (UTC) of an ISO 8601 timestamp, or null. */
+function utcDate(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? cleanText(value.slice(0, 10)) : null;
+}
+
+/** Preview fields stating how many devices a push reaches and when the allowance resets. */
+function pushAllowancePreview(allowance) {
+  const limited = Number.isFinite(allowance.limit);
+  const reachable = Number.isFinite(allowance.will_reach) ? allowance.will_reach : allowance.devices;
+  const extra = {
+    reach: limited ? `${reachable} of ${allowance.devices} devices` : `${allowance.devices} devices`,
+    push_allowance: allowance,
+  };
+  const resets = limited ? utcDate(allowance.resets_at) : null;
+  if (resets) extra.resets = resets;
+  if (limited && reachable < allowance.devices) extra.note = 'The Business plan has unlimited push notifications.';
+  return extra;
+}
+
+/** Result line of a push: devices reached, of how many when truncated, and the sends left. */
+function pushResultLine(res) {
+  const sent = Number.isFinite(res?.recipients_count) ? res.recipients_count : 0;
+  const requested = res?.devices_requested;
+  if (!Number.isFinite(requested)) return `Sent to ${sent} device(s).`;
+  if (requested <= sent) return `Sent to ${sent} devices.`;
+  const allowance = readPushAllowance(res);
+  const resets = allowance ? utcDate(allowance.resets_at) : null;
+  const left = allowance && Number.isFinite(allowance.remaining) ? ` ${allowance.remaining} sends left${resets ? ` until ${resets}` : ''}.` : '';
+  return `Sent to ${sent} of ${requested} devices.${left}`;
 }
 
 /** Strip ASCII control characters (except newline) from server-provided text. */
@@ -466,9 +506,9 @@ function renderError(err) {
     return 1;
   }
   if (env?.error === 'prerequisite_failed') {
-    console.error(`\n  Blocked: ${env.message}`);
+    console.error(`\n  Blocked: ${cleanText(env.message)}`);
     if (env.details?.dashboard_url) {
-      console.error(`  Next: ${env.details.next_action} -> ${env.details.dashboard_url}\n`);
+      console.error(`  Next: ${cleanText(env.details.next_action)} -> ${cleanText(env.details.dashboard_url)}\n`);
     }
     return 1;
   }
@@ -1739,9 +1779,14 @@ export async function run(argv) {
           if (!flags.body) { flags.body = await askLine('Body: '); }
         }
         if (!sub || !flags.title || !flags.body) { console.error('Usage: appo push <app> --title <t> --body <b> [--target-url <u>] [--image-path <p>] [--scheduled-at <when>] --confirm'); return 2; }
-        // Preview OMITS the recipient count — v1 exposes it only post-send (Pitfall 2);
-        // no pre-send audience-size leak.
-        const gated = await confirmGate(flags, { will: 'send_push', app_id: previewId(sub), title: flags.title });
+        // The preview shows the reach from the push allowance when the backend sends one.
+        let allowance = null;
+        try {
+          allowance = readPushAllowance(await apiFetch(apiBase, 'GET', appPath(sub, '/push-notifications?per_page=1'), undefined, env));
+        } catch { allowance = null; }
+        const preview = { will: 'send_push', app_id: previewId(sub), title: flags.title, ...(allowance ? pushAllowancePreview(allowance) : {}) };
+        const exhausted = allowance !== null && Number.isFinite(allowance.limit) && allowance.remaining === 0 && allowance.devices > 0;
+        const gated = await confirmGate(flags, preview, !exhausted);
         if (gated !== null) return gated;                       // exit 3, NO write
         const body = { title: flags.title, body: flags.body };
         if (flags['target-url'])   body.target_url = flags['target-url'];
@@ -1750,7 +1795,7 @@ export async function run(argv) {
         const res = await apiFetch(apiBase, 'POST', appPath(sub, '/push-notifications'), body, env);  // 201
         if (flags.json) { console.log(JSON.stringify(res)); return 0; }
         // recipients_count is a sibling of `data` (additional) — read off the raw envelope.
-        console.log(`Sent to ${res?.recipients_count ?? 0} device(s).`);
+        console.log(pushResultLine(res));
         return 0;
       }
 
