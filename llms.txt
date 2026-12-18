@@ -12,9 +12,9 @@ stores. An AI agent can run the CLI or use the remote MCP connector,
 
 `appo new <url>` creates the app and starts the guided session; `appo start <url|id>`
 resumes it, creating the app when the address is new. The session asks what the
-server still needs and ends with the link to open the app on a phone. `appo install <url>` is the same session stopped at the link; `appo new <url>`
+server still needs and ends with the link to open the app on a phone. `appo install <url>` installs your own app (your name and icon): the same session stopped at the link, without the question of how an iPhone starts; `appo new <url>`
 always creates. Answer flags: `--fix self|appo`, `--phone iphone|android`,
-`--iphone direct|testflight`, `--appo-help yes|no`, plus `--owner-authorized
+`--start appo_app|install`, `--iphone direct|testflight`, `--appo-help yes|no`, plus `--owner-authorized
 --accept-tos` at creation.
 
 Under `--json` or without a terminal a question still waiting for an answer is not

@@ -50,7 +50,7 @@ test('README drops removed flags/wording', () => {
 
 // The hidden aliases (apps create, publish, run) stay documented in one
 // "Kept for scripts" section on purpose: they are absent from --help only.
-const ANSWER_FLAGS = ['--fix', '--phone', '--iphone', '--appo-help'];
+const ANSWER_FLAGS = ['--fix', '--phone', '--start', '--iphone', '--appo-help'];
 
 test.each(ANSWER_FLAGS)('README and llms.txt document the answer flag %s', (flag) => {
   expect(README).toContain(flag);

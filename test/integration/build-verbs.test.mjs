@@ -176,6 +176,23 @@ test('devices register --json prints the envelope verbatim', async () => {
   expect(JSON.parse(lines.join(''))).toEqual(body);
 });
 
+test('devices register explains when direct install is unavailable, exit 1', async () => {
+  stubToken();
+  installMockFetch({ status: 422, body: { data: [], message: 'direct_install_unavailable' } });
+  const { result, errs } = await captureAll(() => run(['devices', 'register', ...API]));
+  expect(result).toBe(1);
+  expect(errs.join('\n')).toContain('Direct install is not available for this account. Run appo install <app> to install your app.');
+});
+
+test('devices register --json prints the refusal envelope and exits 1', async () => {
+  stubToken();
+  const body = { data: [], message: 'direct_install_unavailable' };
+  installMockFetch({ status: 422, body });
+  const { result, lines } = await captureAll(() => run(['devices', 'register', '--json', ...API]));
+  expect(result).toBe(1);
+  expect(JSON.parse(lines.join(''))).toEqual(body);
+});
+
 test('devices with an unknown subcommand is a usage error (2)', async () => {
   stubToken();
   installMockFetch({ status: 200, body: {} });

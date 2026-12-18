@@ -1806,7 +1806,15 @@ export async function run(argv) {
         // 24h enrollment link + QR (opened on the iPhone, zero Apple login);
         // `list` shows the registered pool (UDIDs arrive pre-truncated server-side).
         if (sub === 'register') {
-          const res = await apiFetch(apiBase, 'GET', '/api/v1/devices/ad-hoc/registration-url', null, env);
+          let res;
+          try {
+            res = await apiFetch(apiBase, 'GET', '/api/v1/devices/ad-hoc/registration-url', null, env);
+          } catch (err) {
+            if (err.envelope?.message !== 'direct_install_unavailable') { throw err; }
+            if (flags.json) { console.log(JSON.stringify(err.envelope)); return 1; }
+            console.error('Direct install is not available for this account. Run appo install <app> to install your app.');
+            return 1;
+          }
           if (flags.json) { console.log(JSON.stringify(res)); return 0; }
           const url = unwrap(res)?.url;
           console.log('Open this link on your iPhone to register it (valid 24h):');
@@ -1820,7 +1828,7 @@ export async function run(argv) {
             console.log(`${CONTRAST}${row}${RESET}`);
           }
           console.log('');
-          console.log('Then run: appo install <app>  (shows the install link for your phone)');
+          console.log('Then run: appo install <app>');
           return 0;
         }
         if (sub === 'list' || sub === undefined) {

@@ -89,13 +89,14 @@ Every question has a flag, so a script or an agent can answer up front:
 
 ```bash
 appo new <url> --owner-authorized --accept-tos --fix self --phone android
-appo start <url> --fix appo --phone iphone --iphone direct --appo-help no
+appo start <url> --fix appo --phone iphone --start install --iphone direct --appo-help no
 ```
 
 | Flag | Values | Question |
 | --- | --- | --- |
 | `--fix` | `self`, `appo` | Who adapts the website to the app |
 | `--phone` | `iphone`, `android` | Which phone you install it on |
+| `--start` | `appo_app`, `install` | How an iPhone starts the app: at once in the Appo app, or by installing your own app (asked on a terminal only when both are offered) |
 | `--iphone` | `direct`, `testflight` | How an iPhone installs the app: `direct` registers the iPhone once, then installs it directly; `testflight` installs it through Apple's TestFlight app, with no registration, usually within a day or two |
 | `--appo-help` | `yes`, `no` | Whether Appo's team helps with the next step |
 
@@ -129,7 +130,8 @@ appo start [url|id]
 ```
 
 Resumes the guided session of an existing app, by address or id, and creates
-the app when the address is new. The flags are those of `appo new`. Without an
+the app when the address is new. On an iPhone it asks whether to open the app
+at once in the Appo app or to install your own app, when both are offered. The flags are those of `appo new`. Without an
 argument it uses your only app, or shows a picker on a terminal. `appo` with no
 arguments does the same for your only app; with none or several it prints a
 short help. `--json` prints the last server response. On a terminal the session
@@ -141,8 +143,10 @@ ends with the command that repeats the same answers next time.
 appo install [url|id]
 ```
 
-The same session as `appo start`, stopped at the link: it prints how to open the
-app on a phone and does not wait.
+Installs your own app, with your name and icon, on your phone. It is the same
+session as `appo start`, stopped at the link: it prints how to open the app on
+a phone and does not wait. It does not ask how an iPhone starts the app: the
+verb already states that you want to install it.
 
 ## appo ship
 
@@ -319,7 +323,9 @@ The `direct` way of installing on an iPhone uses test versions signed for your
 registered devices, with no Apple developer account and no Apple login.
 `devices register` prints a link valid for 24 hours and a QR code. Open it on
 the iPhone and follow the prompt; each device registers once. `devices list`
-shows your devices, with shortened identifiers.
+shows your devices, with shortened identifiers. When direct install is not
+available for the account, `devices register` says so and exits `1`;
+`appo install <app>` installs your app another way.
 
 ## appo mcp
 

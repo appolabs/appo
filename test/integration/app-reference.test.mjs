@@ -46,7 +46,7 @@ test('install <slug> takes the start path with install_only', async () => {
   const { result } = await capture(() => run(['install', 'shop-1', ...API]));
   expect(result).toBe(0);
   expect(calls()).toEqual(['POST /api/v1/apps/shop-1/start']);
-  expect(lastRequest().body).toEqual({ install_only: true });
+  expect(lastRequest().body).toEqual({ iphone_start: 'install', install_only: true });
 });
 
 test('start <id> still takes the id path', async () => {
