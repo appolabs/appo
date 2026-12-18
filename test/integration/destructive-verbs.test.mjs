@@ -214,25 +214,130 @@ test('publish missing id returns 2', async () => {
 
 // --- push (POST -> 201 with recipients_count, confirm-gated) --------------
 
-test('push without --confirm issues NO write and returns 3', async () => {
+const ALLOWANCE = (over = {}) => ({
+  limit: 500, used: 498, remaining: 2, resets_at: '2027-01-10T00:00:00Z', devices: 5, will_reach: 2, ...over,
+});
+const pushIndex = (allowance) => ({ status: 200, body: { data: [], push_allowance: allowance } });
+const PUSH_ARGS = ['push', '7', '--title', 'Hi', '--body', 'There', ...API];
+
+test('push without --confirm issues no POST and returns 3', async () => {
   stubToken();
-  installMockFetch({ status: 201, body: { data: { id: 1 }, recipients_count: 42 } });
-  const { result } = await captureLog(() =>
-    run(['push', '7', '--title', 'Hi', '--body', 'There', ...API]),
-  );
+  installMockFetch([pushIndex(ALLOWANCE()), { status: 201, body: { data: { id: 1 }, recipients_count: 42 } }]);
+  const { result } = await captureLog(() => run(PUSH_ARGS));
   expect(result).toBe(3);
-  expect(requests.length).toBe(0); // T-01-13
+  expect(requests.filter((r) => r.method !== 'GET').length).toBe(0); // T-01-13
 });
 
-test('push preview omits the recipient count (Pitfall 2)', async () => {
+test('push preview states the reach, the reset date and the Business plan when truncated', async () => {
   stubToken();
-  installMockFetch({ status: 201, body: { data: { id: 1 }, recipients_count: 42 } });
-  const { lines } = await captureLog(() =>
-    run(['push', '7', '--title', 'Hi', '--body', 'There', ...API]),
-  );
+  installMockFetch(pushIndex(ALLOWANCE()));
+  const { result, lines } = await captureLog(() => run(PUSH_ARGS));
   const out = lines.join('\n');
-  expect(out).not.toMatch(/recipients_count/);
-  expect(out).not.toMatch(/\b42\b/); // no audience-size leak pre-send
+  expect(result).toBe(3);
+  expect(requests[0].path).toMatch(/\/api\/v1\/apps\/7\/push-notifications\?per_page=1$/);
+  expect(out).toMatch(/reach\s+2 of 5 devices/);
+  expect(out).toMatch(/resets\s+2027-01-10/);
+  expect(out).toMatch(/The Business plan has unlimited push notifications\./);
+});
+
+test('push preview with enough allowance shows no Business note', async () => {
+  stubToken();
+  installMockFetch(pushIndex(ALLOWANCE({ remaining: 100, will_reach: 5 })));
+  const { lines } = await captureLog(() => run(PUSH_ARGS));
+  const out = lines.join('\n');
+  expect(out).toMatch(/reach\s+5 of 5 devices/);
+  expect(out).not.toMatch(/Business/);
+});
+
+test('push preview without a limit shows the device count and no reset line', async () => {
+  stubToken();
+  installMockFetch(pushIndex(ALLOWANCE({ limit: null, used: null, remaining: null, resets_at: null, will_reach: 5 })));
+  const { lines } = await captureLog(() => run(PUSH_ARGS));
+  const out = lines.join('\n');
+  expect(out).toMatch(/reach\s+5 devices/);
+  expect(out).not.toMatch(/resets/);
+  expect(out).not.toMatch(/Business/);
+});
+
+test('push preview with nothing remaining names the Business plan and exits 3', async () => {
+  stubToken();
+  installMockFetch(pushIndex(ALLOWANCE({ used: 500, remaining: 0, will_reach: 0 })));
+  const { result, lines } = await captureLog(() => run(PUSH_ARGS));
+  const out = lines.join('\n');
+  expect(result).toBe(3);
+  expect(out).toMatch(/reach\s+0 of 5 devices/);
+  expect(out).toMatch(/resets\s+2027-01-10/);
+  expect(out).toMatch(/Business plan/);
+  expect(requests.filter((r) => r.method !== 'GET').length).toBe(0);
+});
+
+test('push --json preview includes push_allowance verbatim', async () => {
+  stubToken();
+  const allowance = ALLOWANCE();
+  installMockFetch(pushIndex(allowance));
+  const { result, lines } = await captureLog(() => run([...PUSH_ARGS, '--json']));
+  expect(result).toBe(3);
+  expect(JSON.parse(lines.join('')).push_allowance).toEqual(allowance);
+});
+
+test('push preview is unchanged against a backend without push_allowance', async () => {
+  stubToken();
+  installMockFetch({ status: 200, body: { data: [] } });
+  const { result, lines } = await captureLog(() => run(PUSH_ARGS));
+  const out = lines.join('\n');
+  expect(result).toBe(3);
+  expect(out).not.toMatch(/reach|resets|Business/);
+  expect(out).toMatch(/no write performed/i);
+});
+
+test('push preview is unchanged when the allowance read fails', async () => {
+  stubToken();
+  installMockFetch({ status: 500, body: { message: 'boom' } });
+  const { result, lines } = await captureLog(() => run(PUSH_ARGS));
+  expect(result).toBe(3);
+  expect(lines.join('\n')).not.toMatch(/reach/);
+});
+
+test('push result states devices reached of how many, sends left and reset date', async () => {
+  stubToken();
+  installMockFetch([
+    pushIndex(ALLOWANCE()),
+    { status: 201, body: { data: { id: 1 }, recipients_count: 2, devices_requested: 5, push_allowance: ALLOWANCE({ used: 500, remaining: 0 }) } },
+  ]);
+  const { result, lines } = await captureLog(() => run([...PUSH_ARGS, '--confirm']));
+  expect(result).toBe(0);
+  expect(lines.join('\n')).toMatch(/Sent to 2 of 5 devices\. 0 sends left until 2027-01-10\./);
+});
+
+test('push result without truncation reads Sent to 5 devices', async () => {
+  stubToken();
+  installMockFetch([
+    pushIndex(ALLOWANCE({ remaining: 100, will_reach: 5 })),
+    { status: 201, body: { data: { id: 1 }, recipients_count: 5, devices_requested: 5 } },
+  ]);
+  const { lines } = await captureLog(() => run([...PUSH_ARGS, '--confirm']));
+  expect(lines.join('\n')).toMatch(/Sent to 5 devices\./);
+});
+
+test('push exhausted allowance (422) prints the message and next action, exits non-zero', async () => {
+  stubToken();
+  installMockFetch([
+    pushIndex(ALLOWANCE({ used: 500, remaining: 0, will_reach: 0 })),
+    { status: 422, body: { error: 'prerequisite_failed', code: 'PUSH_ALLOWANCE_EXHAUSTED', message: 'No push notifications left.', details: { next_action: 'upgrade_plan', resets_at: '2027-01-10T00:00:00Z', dashboard_url: 'https://example.test/plans' } } },
+  ]);
+  const errors = [];
+  const original = console.error;
+  console.error = (...a) => errors.push(a.join(' '));
+  let result;
+  try {
+    result = await run([...PUSH_ARGS, '--confirm']);
+  } finally {
+    console.error = original;
+  }
+  expect(result).not.toBe(0);
+  const out = errors.join('\n');
+  expect(out).toMatch(/No push notifications left\./);
+  expect(out).toMatch(/upgrade_plan/);
 });
 
 test('push with --confirm POSTs /push-notifications body {title,body} and returns 0', async () => {
@@ -242,7 +347,7 @@ test('push with --confirm POSTs /push-notifications body {title,body} and return
     run(['push', '7', '--title', 'Hi', '--body', 'There', '--confirm', ...API]),
   );
   expect(result).toBe(0);
-  const req = lastRequest();
+  const req = requests.find((r) => r.method === 'POST');
   expect(req.method).toBe('POST');
   expect(req.path).toMatch(/\/api\/v1\/apps\/7\/push-notifications$/);
   expect(req.body).toEqual({ title: 'Hi', body: 'There' });
